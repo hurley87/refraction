@@ -7,7 +7,13 @@ import { usePrivy } from '@privy-io/react-auth';
 import { adminApiAuthHeaders } from '@/lib/admin-api-auth-headers';
 import { getDiceEventPosterUrl, type DiceEvent } from '@/lib/dice';
 import { MAX_HOMEPAGE_FEATURED_EVENTS } from '@/lib/home/homepage-featured';
+import {
+  buildFeaturedPanelItems,
+  HomepageFeaturedEventsPanel,
+  type FeaturedPanelItem,
+} from '@/components/admin/homepage-featured-events-panel';
 import Image from 'next/image';
+import { isOptimizableImageSrc } from '@/lib/images/optimizable-image';
 import {
   Calendar,
   MapPin,
@@ -827,7 +833,9 @@ export default function AdminEventsPage() {
     enabled: !!isAdmin,
   });
 
-  const { data: featuredDiceData } = useQuery<{ diceEventIds: string[] }>({
+  const { data: featuredDiceData, isLoading: featuredDiceLoading } = useQuery<{
+    diceEventIds: string[];
+  }>({
     queryKey: ['featured-dice-event'],
     queryFn: async () => {
       const auth = await adminApiAuthHeaders(getAccessToken);
@@ -839,13 +847,22 @@ export default function AdminEventsPage() {
     enabled: !!isAdmin,
   });
 
-  const featuredDiceEventIds = featuredDiceData?.diceEventIds ?? [];
+  const featuredDiceEventIds = useMemo(
+    () => featuredDiceData?.diceEventIds ?? [],
+    [featuredDiceData]
+  );
 
-  const featuredCount = useMemo(() => {
-    const manualFeaturedCount =
-      manualEvents?.filter((event) => event.isFeatured).length ?? 0;
-    return featuredDiceEventIds.length + manualFeaturedCount;
-  }, [featuredDiceEventIds, manualEvents]);
+  const featuredPanelItems = useMemo(
+    () =>
+      buildFeaturedPanelItems(
+        featuredDiceEventIds,
+        eventsData?.events ?? [],
+        manualEvents ?? []
+      ),
+    [featuredDiceEventIds, eventsData?.events, manualEvents]
+  );
+
+  const featuredCount = featuredPanelItems.length;
 
   const featuredCapReached = featuredCount >= MAX_HOMEPAGE_FEATURED_EVENTS;
 
@@ -877,6 +894,61 @@ export default function AdminEventsPage() {
       setFeatureError(error.message);
     },
   });
+
+  const unfeatureManualEvent = useMutation({
+    mutationFn: async (event: ManualEvent) => {
+      const auth = await adminApiAuthHeaders(getAccessToken);
+      const res = await fetch('/api/admin/manual-events', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', ...auth },
+        body: JSON.stringify({
+          id: event.id,
+          title: event.title,
+          thumbnailUrl: event.thumbnailUrl,
+          date: event.date,
+          endDate: event.endDate,
+          city: event.city,
+          cityId: event.cityId,
+          mapsLink: event.mapsLink,
+          rsvpLink: event.rsvpLink,
+          hosted: event.hosted,
+          isFeatured: false,
+        }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body?.error ?? 'Failed to unfeature event');
+      }
+    },
+    onSuccess: () => {
+      setFeatureError(null);
+      queryClient.invalidateQueries({ queryKey: ['admin-manual-events'] });
+      queryClient.invalidateQueries({ queryKey: ['manual-events'] });
+    },
+    onError: (error: Error) => {
+      setFeatureError(error.message);
+    },
+  });
+
+  const [unfeaturingId, setUnfeaturingId] = useState<string | null>(null);
+
+  const handleUnfeature = (item: FeaturedPanelItem) => {
+    const onSettled = () => setUnfeaturingId(null);
+    setUnfeaturingId(item.id);
+    if (item.source === 'dice') {
+      featureDiceEvent.mutate(
+        { diceEventId: item.id, featured: false },
+        { onSettled }
+      );
+      return;
+    }
+    const event = manualEvents?.find((candidate) => candidate.id === item.id);
+    if (!event) {
+      onSettled();
+      return;
+    }
+    unfeatureManualEvent.mutate(event, { onSettled });
+  };
 
   const sortedManualEvents = useMemo(
     () => (manualEvents ? sortManualEventsForAdmin(manualEvents) : []),
@@ -1000,9 +1072,6 @@ export default function AdminEventsPage() {
                 Events from your DICE account
               </p>
             </div>
-            <p className="text-sm font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-              Homepage featured: {featuredCount}/{MAX_HOMEPAGE_FEATURED_EVENTS}
-            </p>
           </div>
         </div>
 
@@ -1011,6 +1080,13 @@ export default function AdminEventsPage() {
             {featureError}
           </div>
         )}
+
+        <HomepageFeaturedEventsPanel
+          items={featuredPanelItems}
+          isLoading={featuredDiceLoading || manualLoading || eventsLoading}
+          pendingId={unfeaturingId}
+          onUnfeature={handleUnfeature}
+        />
 
         {eventStats && (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8">
@@ -1296,6 +1372,7 @@ export default function AdminEventsPage() {
                   {evt.thumbnailUrl ? (
                     <Image
                       src={evt.thumbnailUrl}
+                      unoptimized={!isOptimizableImageSrc(evt.thumbnailUrl)}
                       alt={evt.title}
                       fill
                       className="object-cover group-hover:scale-105 transition-transform duration-300"

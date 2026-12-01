@@ -9,6 +9,7 @@ import {
   deleteManualEvent,
   HomepageFeaturedCapError,
 } from '@/lib/db/manual-events';
+import { revalidateHomepageFeaturedEvents } from '@/lib/home/homepage-featured-events';
 
 const manualEventFields = z.object({
   title: z.string().min(1, 'Title is required'),
@@ -75,6 +76,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const created = await createManualEvent(parsed.data);
+    revalidateHomepageFeaturedEvents();
     return apiSuccess(created, 'Event created', 201);
   } catch (e) {
     if (e instanceof HomepageFeaturedCapError) {
@@ -103,6 +105,7 @@ export async function PUT(request: NextRequest) {
   const { id, ...fields } = parsed.data;
   try {
     const updated = await updateManualEvent(id, fields);
+    revalidateHomepageFeaturedEvents();
     return apiSuccess(updated);
   } catch (e) {
     if (e instanceof HomepageFeaturedCapError) {
@@ -132,6 +135,7 @@ export async function DELETE(request: NextRequest) {
 
   try {
     await deleteManualEvent(parsed.data.id);
+    revalidateHomepageFeaturedEvents();
     return apiSuccess({ deleted: parsed.data.id });
   } catch (e) {
     console.error('Failed to delete manual event:', e);

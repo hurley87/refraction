@@ -1,11 +1,8 @@
 import dynamic from 'next/dynamic';
 import Header from '@/components/layout/header';
 import RewardsSection from '@/components/home/rewards-section';
-import {
-  getHomepageFeaturedEvent,
-  type HomepageFeaturedEvent,
-} from '@/lib/home/featured-event';
-import { listFeaturedDiceEventIds } from '@/lib/db/featured-dice-event';
+import { getHomepageFeaturedEvents } from '@/lib/home/homepage-featured-events';
+import type { HomepageFeaturedEventCard } from '@/lib/home/featured-event-cards';
 import VenueCTA from '@/components/home/venue-cta';
 
 // Temporarily hidden — re-enable import and JSX block below to restore
@@ -57,15 +54,11 @@ const Footer = dynamic(() => import('@/components/layout/footer'), {
 export const revalidate = 0;
 
 export default async function Home() {
-  let featuredEvent: HomepageFeaturedEvent | null = null;
-  let featuredDiceEventIds: string[] = [];
+  let featuredEvents: HomepageFeaturedEventCard[] = [];
   try {
-    [featuredEvent, featuredDiceEventIds] = await Promise.all([
-      getHomepageFeaturedEvent(),
-      listFeaturedDiceEventIds(),
-    ]);
+    featuredEvents = await getHomepageFeaturedEvents();
   } catch (error) {
-    console.error('Failed to load featured event for homepage:', error);
+    console.error('Failed to load featured events for homepage:', error);
   }
 
   return (
@@ -79,7 +72,6 @@ export default async function Home() {
           <CityGuidesCoverSection />
         </div>
 
-      
         {/* Rewards */}
         <div className="py-0">
           <RewardsSection />
@@ -90,14 +82,10 @@ export default async function Home() {
           <VenueCTA />
         </div>
 
-          {/* Upcoming Events */}
-          <div className="py-0">
-          <IRLTourSection
-            featuredEvent={featuredEvent}
-            featuredDiceEventIds={featuredDiceEventIds}
-          />
+        {/* Upcoming Events */}
+        <div className="py-0">
+          <IRLTourSection featuredEvents={featuredEvents} />
         </div>
-
 
         {/* Footer */}
         <Footer />

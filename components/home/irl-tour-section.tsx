@@ -10,17 +10,15 @@ import {
 } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { useQuery } from '@tanstack/react-query';
 import { Calendar, MapPin } from 'lucide-react';
 
 import { WelcomeEllipse } from '@/components/shared/welcome-ellipse';
 import { cn } from '@/lib/utils';
-import { MAX_HOMEPAGE_FEATURED_EVENTS } from '@/lib/home/homepage-featured';
+import { isOptimizableImageSrc } from '@/lib/images/optimizable-image';
 import {
-  getDiceEventPosterUrl,
-  type DiceEvent,
-  type DiceVenue,
-} from '@/lib/dice';
+  parseCardDate,
+  type HomepageFeaturedEventCard,
+} from '@/lib/home/featured-event-cards';
 
 const FALLBACK_POSTER_SRC = '/homepage/irl-tour-june.png';
 
@@ -33,68 +31,21 @@ const RIGHT_ARROW_PATH =
 const DESKTOP_CARD_MIN_WIDTH = 336.782;
 const DESKTOP_CARD_GAP = 32;
 
-export type HomepageFeaturedEvent = {
-  title: string;
-  thumbnailUrl: string;
-  rsvpLink: string;
-};
-
 interface IRLTourSectionProps {
-  featuredEvent?: HomepageFeaturedEvent | null;
-  featuredDiceEventIds?: string[];
+  /** Featured events resolved on the server, soonest first. */
+  featuredEvents?: HomepageFeaturedEventCard[];
 }
 
-interface EventsResponse {
-  events: DiceEvent[];
-}
-
-interface ManualEvent {
-  id?: string;
-  title: string;
-  thumbnailUrl: string;
-  date: string;
-  endDate?: string | null;
-  city: string;
-  rsvpLink: string;
-  isFeatured?: boolean;
-}
-
-type CarouselEvent = {
-  id: string;
-  title: string;
-  poster: string | null;
+type CarouselEvent = Omit<HomepageFeaturedEventCard, 'start' | 'end'> & {
   start: Date | null;
   end: Date | null;
-  location: string;
-  ticketsUrl: string;
-  isManual: boolean;
 };
 
-const parseEventDate = (value: string | null | undefined): Date | null => {
-  if (!value) return null;
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? null : parsed;
-};
-
-const parseManualEventDate = (
-  value: string | null | undefined
-): Date | null => {
-  if (!value) return null;
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
-  if (!match) return parseEventDate(value);
-  const [, year, month, day] = match;
-  const parsed = new Date(Number(year), Number(month) - 1, Number(day));
-  return Number.isNaN(parsed.getTime()) ? null : parsed;
-};
-
-const getLocation = (venue: DiceVenue | undefined): string => {
-  if (!venue) return 'Location TBA';
-  const cityCountry = [venue.city, venue.country].filter(Boolean).join(', ');
-  return cityCountry || venue.name || 'Location TBA';
-};
-
-const getTicketsUrl = (eventName: string): string =>
-  `https://dice.fm/search?q=${encodeURIComponent(eventName)}`;
+const toCarouselEvent = (card: HomepageFeaturedEventCard): CarouselEvent => ({
+  ...card,
+  start: parseCardDate(card, card.start),
+  end: parseCardDate(card, card.end),
+});
 
 const monthAbbr = (date: Date): string =>
   date.toLocaleString('en-US', { month: 'short' }).slice(0, 3).toUpperCase();
@@ -127,34 +78,6 @@ const formatEventDateChip = (start: Date | null, end: Date | null): string => {
   }
   return `${formatDateChip(start)}–${formatDateChip(end)}`;
 };
-
-const toDiceCarouselEvent = (event: DiceEvent): CarouselEvent => {
-  const primaryVenue = event.venues?.[0];
-  return {
-    id: event.id,
-    title: event.name,
-    poster: getDiceEventPosterUrl(event.images),
-    start: parseEventDate(event.startDatetime),
-    end: parseEventDate(event.endDatetime),
-    location: getLocation(primaryVenue),
-    ticketsUrl: getTicketsUrl(event.name),
-    isManual: false,
-  };
-};
-
-const toManualCarouselEvent = (
-  evt: ManualEvent,
-  index: number
-): CarouselEvent => ({
-  id: evt.id ?? `manual-${index}-${evt.title}`,
-  title: evt.title,
-  poster: evt.thumbnailUrl || null,
-  start: parseManualEventDate(evt.date),
-  end: parseManualEventDate(evt.endDate),
-  location: evt.city,
-  ticketsUrl: evt.rsvpLink,
-  isManual: true,
-});
 
 const getTicketPlatformLabel = (
   ticketsUrl: string,
@@ -241,6 +164,7 @@ function EventPoster({
       {event.poster ? (
         <Image
           src={event.poster}
+          unoptimized={!isOptimizableImageSrc(event.poster)}
           alt={event.title}
           fill
           draggable={false}
@@ -411,41 +335,12 @@ function MobileEventsCarousel({ events }: { events: CarouselEvent[] }) {
 }
 
 /**
- * IRL Tour section — homepage Upcoming Events poster.
- * Uses the admin-featured event (DICE or manual) when set; otherwise falls back to static art.
+ * IRL Picks section — homepage featured events (DICE or manual), resolved on the server.
+ * Falls back to static art when nothing is featured.
  */
 export default function IRLTourSection({
-  featuredEvent = null,
-  featuredDiceEventIds = [],
+  featuredEvents = [],
 }: IRLTourSectionProps) {
-  const { data: eventsData } = useQuery<EventsResponse>({
-    queryKey: ['public-dice-events'],
-    queryFn: async () => {
-      const response = await fetch('/api/dice/events');
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok || !body?.success) {
-        throw new Error(body?.error ?? 'Failed to fetch events');
-      }
-      return body.data;
-    },
-    staleTime: 5 * 60 * 1000,
-  });
-
-  const { data: manualEvents } = useQuery<ManualEvent[]>({
-    queryKey: ['manual-events'],
-    queryFn: async () => {
-      const response = await fetch('/api/manual-events', { cache: 'no-store' });
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok || !body?.success) {
-        throw new Error(body?.error ?? 'Failed to fetch manual events');
-      }
-      const events = body.data;
-      if (!Array.isArray(events)) return [];
-      return events as ManualEvent[];
-    },
-    staleTime: 60 * 1000,
-  });
-
   const carouselRef = useRef<HTMLDivElement>(null);
   const [carouselFillCount, setCarouselFillCount] = useState(4);
 
@@ -471,48 +366,10 @@ export default function IRLTourSection({
     return () => observer.disconnect();
   }, []);
 
-  const carouselEvents = useMemo(() => {
-    const featuredDiceIdSet = new Set(featuredDiceEventIds);
-    const featuredDiceEvents =
-      featuredDiceIdSet.size > 0
-        ? (eventsData?.events ?? [])
-            .filter((event) => featuredDiceIdSet.has(event.id))
-            .map(toDiceCarouselEvent)
-        : [];
-
-    const featuredManualEvents =
-      manualEvents
-        ?.filter((event) => event.isFeatured)
-        .map(toManualCarouselEvent) ?? [];
-
-    const featured = [...featuredDiceEvents, ...featuredManualEvents]
-      .sort((a, b) => {
-        if (!a.start && !b.start) return a.title.localeCompare(b.title);
-        if (!a.start) return 1;
-        if (!b.start) return -1;
-        return a.start.getTime() - b.start.getTime();
-      })
-      .slice(0, MAX_HOMEPAGE_FEATURED_EVENTS);
-
-    if (featured.length > 0) return featured;
-
-    if (featuredEvent?.title) {
-      return [
-        {
-          id: 'featured-fallback',
-          title: featuredEvent.title,
-          poster: featuredEvent.thumbnailUrl || FALLBACK_POSTER_SRC,
-          start: null,
-          end: null,
-          location: 'Location TBA',
-          ticketsUrl: featuredEvent.rsvpLink || '/events',
-          isManual: true,
-        },
-      ];
-    }
-
-    return [];
-  }, [eventsData?.events, featuredDiceEventIds, featuredEvent, manualEvents]);
+  const carouselEvents = useMemo(
+    () => featuredEvents.map(toCarouselEvent),
+    [featuredEvents]
+  );
 
   const mobileHeroEvent = carouselEvents[0] ?? null;
   const mobileCarouselEvents = carouselEvents.slice(1);

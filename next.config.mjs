@@ -73,6 +73,7 @@ const nextConfig = {
     },
   },
   images: {
+    // Mirrored in lib/images/optimizable-image.ts; other hosts render unoptimized.
     remotePatterns: [
       {
         protocol: "https",
