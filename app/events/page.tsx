@@ -27,6 +27,7 @@ import {
   MapDesktopSearchSlot,
 } from '@/components/map/map-desktop-nav';
 import { cn } from '@/lib/utils';
+import { isOptimizableImageSrc } from '@/lib/images/optimizable-image';
 import { MAX_HOMEPAGE_FEATURED_EVENTS } from '@/lib/home/homepage-featured';
 import { buildCityMatcher } from '@/lib/utils/normalize-city';
 import {
@@ -165,6 +166,7 @@ function EventDesktopCard({
           >
             <Image
               src={event.poster}
+              unoptimized={!isOptimizableImageSrc(event.poster)}
               alt={event.title}
               fill
               className="object-cover object-center"
@@ -807,6 +809,7 @@ function NextEventMobileSlide({
       {event.poster ? (
         <Image
           src={event.poster}
+          unoptimized={!isOptimizableImageSrc(event.poster)}
           alt={event.title}
           width={768}
           height={960}
@@ -1365,7 +1368,7 @@ export default function EventsPage() {
         <div className="flex max-w-[1440px] flex-1 basis-0 items-center gap-[var(--sds-size-space-800)]">
           <h2 className="h-8 w-[108px] shrink-0 text-[#171717]">Events</h2>
           <p className="title4 flex h-8 min-w-0 flex-1 basis-0 flex-col justify-end text-[#171717]">
-          A curated global resource for the best clubs.
+            A curated global resource for the best clubs.
           </p>
         </div>
       </section>
@@ -1380,6 +1383,7 @@ export default function EventsPage() {
               {nextEvent.poster ? (
                 <Image
                   src={nextEvent.poster}
+                  unoptimized={!isOptimizableImageSrc(nextEvent.poster)}
                   alt={nextEvent.title}
                   fill
                   className="object-cover object-center transition-opacity hover:opacity-95"
@@ -1631,6 +1635,7 @@ export default function EventsPage() {
                       >
                         <Image
                           src={event.poster}
+                          unoptimized={!isOptimizableImageSrc(event.poster)}
                           alt={event.title}
                           width={101}
                           height={126}
@@ -1721,6 +1726,7 @@ export default function EventsPage() {
                       >
                         <Image
                           src={event.poster}
+                          unoptimized={!isOptimizableImageSrc(event.poster)}
                           alt={event.title}
                           width={101}
                           height={126}
@@ -1864,6 +1870,7 @@ export default function EventsPage() {
                 {/* Blurred background inside the card */}
                 <Image
                   src={selectedPoster}
+                  unoptimized={!isOptimizableImageSrc(selectedPoster)}
                   alt=""
                   fill
                   className="object-cover blur-md opacity-40 scale-110"
@@ -1873,6 +1880,7 @@ export default function EventsPage() {
                 <div className="relative flex max-h-full max-w-full items-center justify-center p-4 sm:p-6">
                   <Image
                     src={selectedPoster}
+                    unoptimized={!isOptimizableImageSrc(selectedPoster)}
                     alt="Event poster"
                     width={900}
                     height={1200}

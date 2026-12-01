@@ -1,5 +1,4 @@
 import { NextRequest } from 'next/server';
-import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { apiSuccess, apiError, apiValidationError } from '@/lib/api/response';
 import { getAuthenticatedAdminEmail } from '@/lib/auth';
@@ -9,6 +8,7 @@ import {
   listFeaturedDiceEventIds,
   removeFeaturedDiceEvent,
 } from '@/lib/db/featured-dice-event';
+import { revalidateHomepageFeaturedEvents } from '@/lib/home/homepage-featured-events';
 
 const diceEventIdSchema = z.object({
   diceEventId: z.string().min(1, 'DICE event ID is required'),
@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
 
   try {
     await addFeaturedDiceEvent(parsed.data.diceEventId);
-    revalidatePath('/');
+    revalidateHomepageFeaturedEvents();
     return apiSuccess({ diceEventId: parsed.data.diceEventId });
   } catch (e) {
     if (e instanceof HomepageFeaturedCapError) {
@@ -73,7 +73,7 @@ export async function DELETE(request: NextRequest) {
 
   try {
     await removeFeaturedDiceEvent(parsed.data.diceEventId);
-    revalidatePath('/');
+    revalidateHomepageFeaturedEvents();
     return apiSuccess({ diceEventId: parsed.data.diceEventId });
   } catch (e) {
     console.error('Failed to remove featured DICE event:', e);

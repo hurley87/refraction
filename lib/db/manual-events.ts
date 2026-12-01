@@ -2,7 +2,8 @@ import { supabase } from './client';
 import {
   countHomepageFeaturedEvents,
   HomepageFeaturedCapError,
-} from './featured-dice-event';
+  setManualEventFeatured,
+} from './homepage-featured-events';
 import { MAX_HOMEPAGE_FEATURED_EVENTS } from '@/lib/home/homepage-featured';
 
 export interface ManualEventRow {
@@ -15,8 +16,9 @@ export interface ManualEventRow {
   maps_link: string;
   rsvp_link: string;
   hosted: boolean;
-  is_featured: boolean;
   city_id: string | null;
+  /** Reverse to-one embed; present when the event is featured on the homepage. */
+  homepage_featured_events: { id: string } | { id: string }[] | null;
   /**
    * Embedded canonical city (joined via city_id). Supabase types to-one
    * embeds as an array; at runtime it is a single object (or null).
@@ -53,7 +55,14 @@ export interface ManualEventPublic {
 }
 
 const COLUMNS =
-  'id, title, thumbnail_url, date, end_date, city, maps_link, rsvp_link, hosted, is_featured, city_id, cities(slug), created_at, updated_at';
+  'id, title, thumbnail_url, date, end_date, city, maps_link, rsvp_link, hosted, city_id, cities(slug), homepage_featured_events(id), created_at, updated_at';
+
+function isEmbeddedFeatured(
+  featured: ManualEventRow['homepage_featured_events']
+): boolean {
+  if (!featured) return false;
+  return Array.isArray(featured) ? featured.length > 0 : true;
+}
 
 function toPublic(row: ManualEventRow): ManualEventPublic {
   return {
@@ -66,24 +75,10 @@ function toPublic(row: ManualEventRow): ManualEventPublic {
     mapsLink: row.maps_link,
     rsvpLink: row.rsvp_link,
     hosted: row.hosted ?? false,
-    isFeatured: row.is_featured ?? false,
+    isFeatured: isEmbeddedFeatured(row.homepage_featured_events),
     cityId: row.city_id ?? null,
     citySlug: embeddedCitySlug(row.cities),
   };
-}
-
-async function assertCanFeatureManualEvent(
-  isFeatured: boolean,
-  manualEventId?: string
-): Promise<void> {
-  if (!isFeatured) return;
-
-  const count = await countHomepageFeaturedEvents(
-    manualEventId ? { manualEventId } : undefined
-  );
-  if (count >= MAX_HOMEPAGE_FEATURED_EVENTS) {
-    throw new HomepageFeaturedCapError();
-  }
 }
 
 export async function listManualEvents(): Promise<ManualEventPublic[]> {
@@ -96,27 +91,22 @@ export async function listManualEvents(): Promise<ManualEventPublic[]> {
   return (data as unknown as ManualEventRow[]).map(toPublic);
 }
 
-export async function getFeaturedManualEvent(): Promise<ManualEventPublic | null> {
-  const { data, error } = await supabase
-    .from('manual_events')
-    .select(COLUMNS)
-    .eq('is_featured', true)
-    .order('updated_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  if (error) throw error;
-  if (!data) return null;
-  return toPublic(data as unknown as ManualEventRow);
-}
-
 /** Writable fields for create/update; `citySlug` is derived from `cityId`. */
 export type ManualEventWriteInput = Omit<ManualEventPublic, 'id' | 'citySlug'>;
 
+/**
+ * Create a manual event, then feature it when requested. The cap is checked up front
+ * so a full homepage rejects the request before the event row is written.
+ */
 export async function createManualEvent(
   input: ManualEventWriteInput
 ): Promise<ManualEventPublic> {
-  await assertCanFeatureManualEvent(input.isFeatured);
+  if (
+    input.isFeatured &&
+    (await countHomepageFeaturedEvents()) >= MAX_HOMEPAGE_FEATURED_EVENTS
+  ) {
+    throw new HomepageFeaturedCapError();
+  }
 
   const { data, error } = await supabase
     .from('manual_events')
@@ -129,21 +119,25 @@ export async function createManualEvent(
       maps_link: input.mapsLink,
       rsvp_link: input.rsvpLink,
       hosted: input.hosted,
-      is_featured: input.isFeatured,
       city_id: input.cityId,
     })
     .select(COLUMNS)
     .single();
 
   if (error) throw error;
-  return toPublic(data as unknown as ManualEventRow);
+  const created = toPublic(data as unknown as ManualEventRow);
+  if (!input.isFeatured) return created;
+
+  await setManualEventFeatured(created.id, true);
+  return { ...created, isFeatured: true };
 }
 
+/** Apply the featured change first so a cap rejection leaves the event untouched. */
 export async function updateManualEvent(
   id: string,
   input: ManualEventWriteInput
 ): Promise<ManualEventPublic> {
-  await assertCanFeatureManualEvent(input.isFeatured, id);
+  await setManualEventFeatured(id, input.isFeatured);
 
   const { data, error } = await supabase
     .from('manual_events')
@@ -156,7 +150,6 @@ export async function updateManualEvent(
       maps_link: input.mapsLink,
       rsvp_link: input.rsvpLink,
       hosted: input.hosted,
-      is_featured: input.isFeatured,
       city_id: input.cityId,
       updated_at: new Date().toISOString(),
     })
