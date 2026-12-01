@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type MouseEvent,
   type PointerEvent,
 } from 'react';
@@ -256,10 +257,12 @@ function MobileEventCarouselItem({ event }: { event: CarouselEvent }) {
 function EventCarouselCard({
   event,
   className,
+  style,
   posterClassName = 'aspect-[4/5]',
 }: {
   event: CarouselEvent;
   className?: string;
+  style?: CSSProperties;
   posterClassName?: string;
 }) {
   const ticketsHref = event.ticketsUrl.trim() || '/events';
@@ -269,6 +272,7 @@ function EventCarouselCard({
     <Link
       href={ticketsHref}
       className={cn('flex min-w-0 flex-col', className)}
+      style={style}
       {...(isExternal ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
     >
       <EventPoster
@@ -374,14 +378,12 @@ export default function IRLTourSection({
   const mobileHeroEvent = carouselEvents[0] ?? null;
   const mobileCarouselEvents = carouselEvents.slice(1);
 
-  const displayedCarouselEvents = useMemo(() => {
-    if (carouselEvents.length === 0) return [];
+  const displayedCarouselEvents = carouselEvents.slice(0, carouselFillCount);
 
-    return Array.from({ length: carouselFillCount }, (_, index) => {
-      const event = carouselEvents[index % carouselEvents.length]!;
-      return { event, key: `${event.id}-${index}` };
-    });
-  }, [carouselEvents, carouselFillCount]);
+  // Size cards as if the row were full so one or two events keep the same width.
+  const desktopCardBasis = `calc((100% - ${
+    (carouselFillCount - 1) * DESKTOP_CARD_GAP
+  }px) / ${carouselFillCount})`;
 
   return (
     <section className="relative w-full overflow-hidden bg-[#131313]">
@@ -463,8 +465,13 @@ export default function IRLTourSection({
             ref={carouselRef}
             className="flex w-full items-start gap-8 self-stretch"
           >
-            {displayedCarouselEvents.map(({ event, key }) => (
-              <EventCarouselCard key={key} event={event} className="flex-1" />
+            {displayedCarouselEvents.map((event) => (
+              <EventCarouselCard
+                key={event.id}
+                event={event}
+                className="shrink-0 grow-0"
+                style={{ flexBasis: desktopCardBasis }}
+              />
             ))}
           </div>
         </div>

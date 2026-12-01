@@ -54,6 +54,19 @@ describe('IRLTourSection featured events', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
+  it('shows each featured event once when fewer than three are featured', () => {
+    const clientWidth = vi
+      .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+      .mockReturnValue(1440);
+
+    render(<IRLTourSection featuredEvents={featuredEvents.slice(0, 2)} />);
+
+    // Once in the mobile layout and once in the desktop row.
+    expect(screen.getAllByText('Dice Featured')).toHaveLength(2);
+    expect(screen.getAllByText('Manual Featured One')).toHaveLength(2);
+    clientWidth.mockRestore();
+  });
+
   it('reads manual event dates as calendar dates', () => {
     render(<IRLTourSection featuredEvents={[featuredEvents[1]!]} />);
 
