@@ -111,7 +111,26 @@ export const createOrUpdatePlayer = async (
     error,
     normalizedWallet
   );
-  if (walletOwner) return walletOwner;
+  if (walletOwner) {
+    const needsEmailBackfill =
+      !walletOwner.email?.trim() && Boolean(player.email?.trim());
+    const needsUsernameBackfill =
+      !walletOwner.username?.trim() && Boolean(player.username?.trim());
+    if (needsEmailBackfill || needsUsernameBackfill) {
+      const { data: updated, error: updateError } = await supabase
+        .from('players')
+        .update({
+          email: player.email || walletOwner.email,
+          username: player.username || walletOwner.username,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', walletOwner.id)
+        .select(PLAYER_COLUMNS)
+        .single();
+      if (!updateError && updated) return updated;
+    }
+    return walletOwner;
+  }
   throw error;
 };
 

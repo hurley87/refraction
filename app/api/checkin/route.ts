@@ -15,6 +15,7 @@ import {
   unifiedCheckinRequestSchema,
 } from '@/lib/schemas/api';
 import { apiSuccess, apiError, apiValidationError } from '@/lib/api/response';
+import { resolveEmailWithPrivyFallback } from '@/lib/api/privy';
 import { processCheckin, extractErrorMessage } from '@/lib/api/checkin-handler';
 import type { CheckinChain } from '@/lib/api/checkin-handler';
 
@@ -54,6 +55,8 @@ export async function POST(req: NextRequest) {
     if (!walletAddress) {
       return apiError('Wallet address is required', 400);
     }
+
+    email = await resolveEmailWithPrivyFallback(req, email);
 
     const hadStoredEmailBeforeCheckin = await (async () => {
       switch (chain) {

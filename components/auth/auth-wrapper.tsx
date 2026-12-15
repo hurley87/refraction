@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 import { useUsernameSignup } from '@/hooks/use-username-signup';
 import { useEvmWalletAddress } from '@/hooks/use-evm-wallet-address';
 import { UsernameSignupForm } from '@/components/auth/username-signup-form';
+import { extractPrivyClientEmail } from '@/lib/api/privy-email';
 
 export interface CheckpointCustomization {
   partnerImageUrl?: string;
@@ -68,7 +69,7 @@ export default function AuthWrapper({
   const usernameHeading = authContextName?.trim()
     ? `Choose your username to check in at ${authContextName.trim()}`
     : DEFAULT_USERNAME_HEADING;
-  const { user, ready, linkEmail, login } = usePrivy();
+  const { user, ready, linkEmail, login, getAccessToken } = usePrivy();
   const walletAddress = useEvmWalletAddress();
   const {
     username,
@@ -80,7 +81,8 @@ export default function AuthWrapper({
   } = useUsernameSignup({
     checkEnabled: !!(requireUsername && ready && walletAddress),
     walletAddress,
-    emailAddress: user?.email?.address,
+    emailAddress: extractPrivyClientEmail(user),
+    getAccessToken,
   });
 
   // Loading state
@@ -133,7 +135,7 @@ export default function AuthWrapper({
               }
             : unauthenticatedUI === 'map-onboarding'
               ? {
-                  backgroundColor: '#E3FF30',
+                  backgroundColor: '#FFF200',
                 }
               : {
                   background:

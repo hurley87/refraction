@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { usePrivy } from '@privy-io/react-auth';
 import { toast } from 'sonner';
+import { getPrivyAuthHeaders } from '@/lib/api/privy-email';
 import type { Location, PlayerCustomListWithCount } from '@/lib/types';
 
 /** Custom list with its full location rows (drawer "Your lists" section). */
@@ -97,12 +99,17 @@ export function usePlayerCustomListLocations(
 /** Create a new custom list. */
 export function useCreateCustomList(walletAddress: string | undefined) {
   const queryClient = useQueryClient();
+  const { getAccessToken } = usePrivy();
 
   return useMutation({
     mutationFn: async (input: CreateListInput) => {
+      const authHeaders = await getPrivyAuthHeaders(getAccessToken);
       const response = await fetch('/api/player-lists', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...authHeaders,
+        },
         body: JSON.stringify({
           walletAddress: input.walletAddress,
           title: input.title,

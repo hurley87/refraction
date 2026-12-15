@@ -11,6 +11,7 @@ import {
   updatePlayerRequestSchema,
 } from '@/lib/schemas/api';
 import { apiSuccess, apiError, apiValidationError } from '@/lib/api/response';
+import { resolveEmailWithPrivyFallback } from '@/lib/api/privy';
 import {
   trackAccountCreated,
   trackSignupFromGate,
@@ -33,8 +34,9 @@ export async function POST(request: NextRequest) {
       return apiValidationError(validationResult.error);
     }
 
-    const { walletAddress, email, username, signup_attribution } =
+    const { walletAddress, email: bodyEmail, username, signup_attribution } =
       validationResult.data;
+    const email = await resolveEmailWithPrivyFallback(request, bodyEmail);
     const normalizedUsername = username;
 
     const taken = await isUsernameTakenByOther(

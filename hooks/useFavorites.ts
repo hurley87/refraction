@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { usePrivy } from '@privy-io/react-auth';
 import { toast } from 'sonner';
 import type { Location } from '@/lib/types';
 import { coerceToArray } from '@/lib/location-lists/list-locations-count';
+import { getPrivyAuthHeaders } from '@/lib/api/privy-email';
 
 interface ToggleFavoriteInput {
   walletAddress: string;
@@ -46,11 +48,16 @@ export async function fetchFavoriteLocations(
 }
 
 async function toggleFavoriteRequest(
-  input: ToggleFavoriteInput
+  input: ToggleFavoriteInput,
+  getAccessToken?: () => Promise<string | null>
 ): Promise<{ favorited: boolean; placeId: string }> {
+  const authHeaders = await getPrivyAuthHeaders(getAccessToken);
   const response = await fetch('/api/location-favorite', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...authHeaders,
+    },
     body: JSON.stringify(input),
   });
   const result = await response.json();
@@ -86,9 +93,11 @@ export function useFavoriteLocations(walletAddress: string | undefined) {
 /** Toggle favorite with optimistic placeId set updates. */
 export function useToggleFavorite(walletAddress: string | undefined) {
   const queryClient = useQueryClient();
+  const { getAccessToken } = usePrivy();
 
   return useMutation({
-    mutationFn: toggleFavoriteRequest,
+    mutationFn: (input: ToggleFavoriteInput) =>
+      toggleFavoriteRequest(input, getAccessToken),
     onMutate: async (input) => {
       if (!walletAddress) return;
 

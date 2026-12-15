@@ -1,8 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { usePrivy } from '@privy-io/react-auth';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import {
+  extractPrivyClientEmail,
+  getPrivyAuthHeaders,
+} from '@/lib/api/privy-email';
 import type { ProfileFavoritePlace, UserProfile } from '@/lib/types';
 import { invalidateProfileRelatedQueries } from '@/lib/invalidate-profile-queries';
 import { sanitizeUsernameInput, usernameSchema } from '@/lib/username';
@@ -147,6 +152,7 @@ export default function EditSocialsModal({
   profile,
 }: EditSocialsModalProps) {
   const queryClient = useQueryClient();
+  const { user, getAccessToken } = usePrivy();
   const [draft, setDraft] = useState<AboutYouDraft>(emptyDraft);
   const [saving, setSaving] = useState(false);
   const [profilePictureUrl, setProfilePictureUrl] = useState<string>('');
@@ -237,12 +243,18 @@ export default function EditSocialsModal({
         throw new Error('Upload succeeded but no image URL was returned');
       }
 
+      const authHeaders = await getPrivyAuthHeaders(getAccessToken);
+      const privyEmail = extractPrivyClientEmail(user);
       const response = await fetch('/api/profile', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...authHeaders,
+        },
         body: JSON.stringify({
           ...profile,
           ...draft,
+          email: profile.email || privyEmail || '',
           profile_picture_url: imageUrl,
           wallet_address: profile.wallet_address,
         }),
@@ -320,12 +332,18 @@ export default function EditSocialsModal({
 
     setSaving(true);
     try {
+      const authHeaders = await getPrivyAuthHeaders(getAccessToken);
+      const privyEmail = extractPrivyClientEmail(user);
       const response = await fetch('/api/profile', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...authHeaders,
+        },
         body: JSON.stringify({
           ...profile,
           ...draft,
+          email: profile.email || privyEmail || '',
           username: usernameForSave,
           profile_picture_url:
             profilePictureUrl || profile.profile_picture_url || '',
