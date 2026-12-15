@@ -13,6 +13,7 @@ import {
 import type { ProfileFavoritePlace, UserProfile } from '@/lib/types';
 import type { PointsActivityType } from '@/lib/points-activities';
 import { apiSuccess, apiError } from '@/lib/api/response';
+import { resolveEmailWithPrivyFallback } from '@/lib/api/privy';
 import { profileFavoritePlaceSchema } from '@/lib/schemas/player';
 import { normalizeUsername, usernameSchema } from '@/lib/username';
 import {
@@ -209,6 +210,13 @@ export async function PUT(request: NextRequest) {
 
     // Get the current profile to compare what's new
     const currentProfile = await getUserProfile(wallet_address);
+
+    if (!validatedData.email && !currentProfile?.email?.trim()) {
+      const privyEmail = await resolveEmailWithPrivyFallback(request);
+      if (privyEmail) {
+        validatedData.email = privyEmail;
+      }
+    }
 
     let updatedProfile;
     try {

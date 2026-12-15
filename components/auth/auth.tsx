@@ -6,13 +6,14 @@ import Image from 'next/image';
 import { useUsernameSignup } from '@/hooks/use-username-signup';
 import { useEvmWalletAddress } from '@/hooks/use-evm-wallet-address';
 import { UsernameSignupForm } from '@/components/auth/username-signup-form';
+import { extractPrivyClientEmail } from '@/lib/api/privy-email';
 
 interface AuthProps {
   children: React.ReactNode;
 }
 
 export default function Auth({ children }: AuthProps) {
-  const { user, ready, linkEmail, login } = usePrivy();
+  const { user, ready, linkEmail, login, getAccessToken } = usePrivy();
   const walletAddress = useEvmWalletAddress();
   const {
     username,
@@ -24,7 +25,8 @@ export default function Auth({ children }: AuthProps) {
   } = useUsernameSignup({
     checkEnabled: !!(ready && walletAddress),
     walletAddress,
-    emailAddress: user?.email?.address,
+    emailAddress: extractPrivyClientEmail(user),
+    getAccessToken,
   });
 
   if (!ready) {

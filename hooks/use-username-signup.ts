@@ -5,7 +5,10 @@ import {
   clearSignupFromGate,
   getSignupAttributionBodyFields,
 } from '@/lib/analytics/attribution';
-import { optionalPrivyEmailBody } from '@/lib/api/privy-email';
+import {
+  getPrivyAuthHeaders,
+  optionalPrivyEmailBody,
+} from '@/lib/api/privy-email';
 import { usernameSchema } from '@/lib/username';
 
 const DEFAULT_CREATE_ERROR = 'Unable to create your profile. Please try again.';
@@ -16,12 +19,14 @@ interface UseUsernameSignupOptions {
   checkEnabled: boolean;
   walletAddress?: string;
   emailAddress?: string;
+  getAccessToken?: () => Promise<string | null>;
 }
 
 export function useUsernameSignup({
   checkEnabled,
   walletAddress,
   emailAddress,
+  getAccessToken,
 }: UseUsernameSignupOptions) {
   const [username, setUsername] = useState('');
   const [isCreatingPlayer, setIsCreatingPlayer] = useState(false);
@@ -73,9 +78,13 @@ export function useUsernameSignup({
     setIsCreatingPlayer(true);
     setCreatePlayerError(null);
     try {
+      const authHeaders = await getPrivyAuthHeaders(getAccessToken);
       const response = await fetch('/api/player', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...authHeaders,
+        },
         body: JSON.stringify({
           walletAddress,
           ...optionalPrivyEmailBody(emailAddress),
@@ -100,7 +109,7 @@ export function useUsernameSignup({
     } finally {
       setIsCreatingPlayer(false);
     }
-  }, [username, walletAddress, emailAddress]);
+  }, [username, walletAddress, emailAddress, getAccessToken]);
 
   const handleUsernameChange = useCallback((value: string) => {
     setUsername(value);

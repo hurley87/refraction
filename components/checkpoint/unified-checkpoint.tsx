@@ -2,6 +2,10 @@
 
 import { Button } from '@/components/ui/button';
 import { usePrivy, useCreateWallet } from '@privy-io/react-auth';
+import {
+  extractPrivyClientEmail,
+  getPrivyAuthHeaders,
+} from '@/lib/api/privy-email';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { useStellarWallet } from '@/hooks/useStellarWallet';
@@ -160,7 +164,7 @@ function CheckinSuccessView({
 }
 
 function CheckinCheckpoint({ checkpoint }: UnifiedCheckpointProps) {
-  const { user } = usePrivy();
+  const { user, getAccessToken } = usePrivy();
   const { createWallet } = useCreateWallet();
   const evmWalletAddress = useEvmWalletAddress();
   const {
@@ -206,7 +210,7 @@ function CheckinCheckpoint({ checkpoint }: UnifiedCheckpointProps) {
   };
 
   const walletAddress = getWalletAddress();
-  const email = user?.email?.address;
+  const email = extractPrivyClientEmail(user);
 
   const [checkinStatus, setCheckinStatus] = useState<boolean | null>(null);
   const [isCheckingIn, setIsCheckingIn] = useState(false);
@@ -341,9 +345,13 @@ function CheckinCheckpoint({ checkpoint }: UnifiedCheckpointProps) {
       setIsCheckingIn(true);
 
       try {
+        const authHeaders = await getPrivyAuthHeaders(getAccessToken);
         const response = await fetch('/api/checkin', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...authHeaders,
+          },
           body: JSON.stringify(getCheckinBody()),
         });
 

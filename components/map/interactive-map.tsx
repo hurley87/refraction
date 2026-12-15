@@ -12,6 +12,11 @@ import {
   mergeSearchBoxReverseFeatures,
 } from '@/lib/utils/location-autofill';
 import { useModalStatus, usePrivy } from '@privy-io/react-auth';
+import {
+  extractPrivyClientEmail,
+  getPrivyAuthHeaders,
+  optionalPrivyEmailBody,
+} from '@/lib/api/privy-email';
 import { trackMapTourStep } from '@/lib/analytics/map-tour';
 import { useMapGateAnalytics } from '@/hooks/use-map-gate-analytics';
 import { useQuery } from '@tanstack/react-query';
@@ -1153,14 +1158,16 @@ export default function InteractiveMap({
     setIsCheckingIn(true);
 
     try {
+      const authHeaders = await getPrivyAuthHeaders(getAccessToken);
       const response = await fetch('/api/location-checkin', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          ...authHeaders,
         },
         body: JSON.stringify({
           walletAddress,
-          email: user?.email?.address,
+          ...optionalPrivyEmailBody(extractPrivyClientEmail(user)),
           username: userUsername,
           locationData: {
             place_id: checkInTarget.place_id,

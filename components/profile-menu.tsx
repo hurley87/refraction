@@ -3,6 +3,10 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { usePrivy } from '@privy-io/react-auth';
+import {
+  extractPrivyClientEmail,
+  getPrivyAuthHeaders,
+} from '@/lib/api/privy-email';
 import { X, LogOut, Check } from 'lucide-react';
 import Image from 'next/image';
 import { Input } from '@/components/ui/input';
@@ -177,7 +181,7 @@ export default function ProfileMenu({
   onClose,
   onReturnToUserMenu,
 }: ProfileMenuProps) {
-  const { user, logout } = usePrivy();
+  const { user, logout, getAccessToken } = usePrivy();
   const queryClient = useQueryClient();
   const walletAddress = useEvmWalletAddress();
   const [profile, setProfile] = useState<UserProfile>({
@@ -267,13 +271,17 @@ export default function ProfileMenu({
     isSavingRef.current = true;
     setSaving(true);
     try {
+      const authHeaders = await getPrivyAuthHeaders(getAccessToken);
+      const privyEmail = extractPrivyClientEmail(user);
       const response = await fetch('/api/profile', {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
+          ...authHeaders,
         },
         body: JSON.stringify({
           ...profile,
+          email: profile.email || privyEmail || '',
           wallet_address: walletAddress,
         }),
       });
@@ -369,13 +377,17 @@ export default function ProfileMenu({
         profile_picture_url: imageUrl,
       };
 
+      const authHeaders = await getPrivyAuthHeaders(getAccessToken);
+      const privyEmail = extractPrivyClientEmail(user);
       const response = await fetch('/api/profile', {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
+          ...authHeaders,
         },
         body: JSON.stringify({
           ...updatedProfile,
+          email: updatedProfile.email || privyEmail || '',
           wallet_address: walletAddress,
         }),
       });

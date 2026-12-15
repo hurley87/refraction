@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { PrivyClient } from '@privy-io/server-auth';
 import type { SpendServerWalletMetadata } from '@/lib/spend-server-wallet';
 import { getSolanaCluster } from '@/lib/activation/solana-config';
+import { privyLoginEmail } from '@/lib/privy/resolve-player-for-privy-user';
 
 // Lazy-initialized singleton shared across all API routes
 let privyClient: PrivyClient | null = null;
@@ -261,11 +262,19 @@ export async function getPrivyUserIdFromRequest(
   }
 }
 
-/** Full Privy user for the Bearer token, or null when missing/invalid. */
+function extractPrivyTokenFromRequest(req: NextRequest): string | null {
+  const authHeader = req.headers?.get?.('authorization');
+  if (authHeader?.startsWith('Bearer ')) {
+    const bearer = authHeader.slice(7).trim();
+    if (bearer) return bearer;
+  }
+  const cookieToken = req.cookies?.get?.('privy-token')?.value?.trim();
+  return cookieToken || null;
+}
+
+/** Full Privy user for the Bearer token or privy-token cookie, or null when missing/invalid. */
 export async function getPrivyUserFromRequest(req: NextRequest) {
-  const authHeader = req.headers.get('authorization');
-  if (!authHeader?.startsWith('Bearer ')) return null;
-  const token = authHeader.slice(7).trim();
+  const token = extractPrivyTokenFromRequest(req);
   if (!token) return null;
   try {
     const privy = getPrivyClient();
@@ -274,6 +283,21 @@ export async function getPrivyUserFromRequest(req: NextRequest) {
   } catch {
     return null;
   }
+}
+
+/**
+ * Returns a trimmed client email when provided, otherwise resolves the login
+ * email from the authenticated Privy session (Bearer token or privy-token cookie).
+ */
+export async function resolveEmailWithPrivyFallback(
+  req: NextRequest,
+  clientEmail?: string
+): Promise<string | undefined> {
+  const trimmed = clientEmail?.trim();
+  if (trimmed) return trimmed;
+  const privyUser = await getPrivyUserFromRequest(req);
+  if (!privyUser) return undefined;
+  return privyLoginEmail(privyUser);
 }
 
 /**

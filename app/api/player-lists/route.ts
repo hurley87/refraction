@@ -9,6 +9,7 @@ import {
   updateCustomList,
 } from '@/lib/db/player-custom-lists';
 import { apiSuccess, apiError, apiValidationError } from '@/lib/api/response';
+import { resolveEmailWithPrivyFallback } from '@/lib/api/privy';
 import {
   playerCustomListsQuerySchema,
   playerCustomListCreateSchema,
@@ -76,9 +77,11 @@ export async function POST(request: NextRequest) {
 
     const { walletAddress, title, thumbnailUrl, isPrivate, description } =
       parsed.data;
+    const privyEmail = await resolveEmailWithPrivyFallback(request);
 
     const player = await createOrUpdatePlayer({
       wallet_address: walletAddress,
+      ...(privyEmail ? { email: privyEmail } : {}),
       total_points: 0,
     });
 

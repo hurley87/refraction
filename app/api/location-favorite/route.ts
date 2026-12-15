@@ -8,6 +8,7 @@ import {
   listFavoriteLocationsByPlayer,
 } from '@/lib/db/favorites';
 import { apiSuccess, apiError, apiValidationError } from '@/lib/api/response';
+import { resolveEmailWithPrivyFallback } from '@/lib/api/privy';
 import {
   locationFavoriteRequestSchema,
   locationFavoritesQuerySchema,
@@ -71,9 +72,11 @@ export async function POST(request: NextRequest) {
     }
 
     const { walletAddress, placeId, favorited } = parsed.data;
+    const privyEmail = await resolveEmailWithPrivyFallback(request);
 
     const player = await createOrUpdatePlayer({
       wallet_address: walletAddress,
+      ...(privyEmail ? { email: privyEmail } : {}),
       total_points: 0,
     });
 

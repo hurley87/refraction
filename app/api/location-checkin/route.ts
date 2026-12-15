@@ -24,13 +24,20 @@ import {
 } from '@/lib/utils/validation';
 import { sameWalletAddress } from '@/lib/utils/wallets';
 import { apiSuccess, apiError } from '@/lib/api/response';
+import { resolveEmailWithPrivyFallback } from '@/lib/api/privy';
 import { syncCampaignMonitorOnFirstCheckin } from '@/lib/campaign-monitor/sync-on-first-checkin';
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { walletAddress, email, username, locationData, comment, imageUrl } =
-      body;
+    const {
+      walletAddress,
+      email: bodyEmail,
+      username,
+      locationData,
+      comment,
+      imageUrl,
+    } = body;
 
     // Validate required fields
     if (!walletAddress || !locationData) {
@@ -83,6 +90,10 @@ export async function POST(request: NextRequest) {
     }
 
     // Create or update player
+    const email = await resolveEmailWithPrivyFallback(
+      request,
+      typeof bodyEmail === 'string' ? bodyEmail : undefined
+    );
     const existingPlayer = await getPlayerByWallet(walletAddress);
     const hadStoredEmailBeforeCheckin = Boolean(existingPlayer?.email?.trim());
 
