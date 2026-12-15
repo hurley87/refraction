@@ -5,6 +5,12 @@ import { fetchEvents, getDiceEventTicketsUrl, type DiceEvent } from '@/lib/dice'
 import { PRODUCTION_METADATA_ORIGIN } from '@/lib/metadata/request-base';
 import { buildCityMatcher, normalizeCityKey } from '@/lib/utils/normalize-city';
 
+import { supabase } from '@/lib/db/client';
+import { getPublishedGuides } from '@/lib/db/guides';
+import { getAllPerks } from '@/lib/db/perks';
+import { FEATURED_VENUES } from '@/lib/home/featured-venues';
+import { perkSharePath } from '@/lib/perks/perk-share-card';
+
 export const dynamic = 'force-dynamic';
 
 const protocolVersions = ['2025-11-25', '2025-06-18', '2025-03-26'];
@@ -124,6 +130,108 @@ async function searchEvents(input: z.infer<typeof searchInput>) {
   };
 }
 
+const discoveryInput = z.object({
+  query: z.string().trim().min(1).max(120).optional(),
+  limit: z.number().int().min(1).max(25).default(10),
+  offset: z.number().int().min(0).max(10000).default(0),
+}).strict();
+
+function discoveryTool(name: string, description: string) {
+  return {
+    name, description,
+    annotations: { readOnlyHint: true, openWorldHint: true },
+    inputSchema: {
+      type: 'object', additionalProperties: false,
+      properties: {
+        query: { type: 'string', minLength: 1, maxLength: 120 },
+        limit: { type: 'integer', minimum: 1, maximum: 25, default: 10 },
+        offset: { type: 'integer', minimum: 0, maximum: 10000, default: 0 },
+      },
+    },
+  };
+}
+
+const discoveryTools = [
+  discoveryTool('search_venues', 'Find featured IRL venues by name, neighborhood, or city. For broader coverage, also search mapped locations. Featured status does not imply an active perk.'),
+  discoveryTool('search_locations', 'Find publicly mapped IRL places by name, address, category, or description. Use the address or neighborhood in the query. A map listing does not imply a venue partnership.'),
+  discoveryTool('search_perks', 'Find active public IRL member perks by title, location, or description. Returns points required and the IRL reward page.'),
+  discoveryTool('search_city_guides', 'Find published IRL city guides and editorial by city, title, or summary. Returns links to read the guides.'),
+];
+
+function publicUrl(path: string) {
+  return new URL(path, PRODUCTION_METADATA_ORIGIN).href;
+}
+
+async function discoveryRecords(tool: string) {
+  switch (tool) {
+    case 'search_venues':
+      return FEATURED_VENUES.map(({ name, neighborhood, city }) => ({
+        name, neighborhood, city, sourceUrl: publicUrl('/'),
+        mapUrl: publicUrl('/interactive-map?city=' + encodeURIComponent(city)),
+        searchText: [name, neighborhood, city].join(' '),
+      }));
+    case 'search_locations': {
+      const rows = [];
+      const pageSize = 500;
+      for (let from = 0; ; from += pageSize) {
+        const { data, error } = await supabase.from('locations')
+          .select('id,name,address,description,latitude,longitude,place_id,category:categories(name)')
+          .eq('is_visible', true).order('id').range(from, from + pageSize - 1);
+        if (error) throw error;
+        rows.push(...data);
+        if (data.length < pageSize) break;
+      }
+      return rows.map(row => {
+        const relation = row.category as { name: string } | { name: string }[] | null;
+        const category = Array.isArray(relation) ? relation[0]?.name : relation?.name;
+        const params = new URLSearchParams();
+        if (row.place_id) params.set('placeId', row.place_id);
+        if (row.name) params.set('name', row.name);
+        if (row.latitude != null && row.longitude != null) {
+          params.set('lat', String(row.latitude));
+          params.set('lng', String(row.longitude));
+        }
+        return {
+          id: row.id, name: row.name, address: row.address, category: category ?? null,
+          description: row.description?.slice(0, 600) ?? null,
+          latitude: row.latitude, longitude: row.longitude,
+          sourceUrl: publicUrl('/interactive-map?' + params.toString()),
+          searchText: [row.name, row.address, category, row.description].join(' '),
+        };
+      });
+    }
+    case 'search_perks':
+      return (await getAllPerks()).map(perk => ({
+        id: perk.id, title: perk.title, location: perk.location,
+        description: perk.description?.slice(0, 600) ?? null,
+        pointsRequired: perk.points_threshold, endsAt: perk.end_date,
+        sourceUrl: publicUrl(perkSharePath(perk.id)),
+        searchText: [perk.title, perk.location, perk.description].join(' '),
+      }));
+    case 'search_city_guides':
+      return (await getPublishedGuides()).map(guide => ({
+        title: guide.title, city: guide.city, kind: guide.kind, summary: guide.preview,
+        publishedAt: guide.publishedAt, sourceUrl: publicUrl(guide.readHref),
+        searchText: [guide.title, guide.city, guide.preview].join(' '),
+      }));
+    default:
+      throw new Error('Unknown discovery tool');
+  }
+}
+
+async function searchDiscovery(tool: string, input: z.infer<typeof discoveryInput>) {
+  const words = normalizeCityKey(input.query).split(' ').filter(Boolean);
+  const matches = (await discoveryRecords(tool)).filter(record => {
+    const text = normalizeCityKey(record.searchText);
+    return words.every(word => text.includes(word));
+  });
+  const end = input.offset + input.limit;
+  return {
+    items: matches.slice(input.offset, end).map(({ searchText, ...record }) => record),
+    nextOffset: matches.length > end ? end : null,
+  };
+}
+
 const envelope = z.object({
   jsonrpc: z.literal('2.0'),
   method: z.string().min(1),
@@ -206,22 +314,27 @@ export async function POST(request: Request) {
     case 'ping':
       return reply({});
     case 'tools/list':
-      return reply({ tools: [searchTool] });
+      return reply({ tools: [...discoveryTools, searchTool] });
     case 'tools/call': {
-      if (params?.name !== searchTool.name) return rpcError(id, -32602, 'Unknown tool');
-      const input = searchInput.safeParse(params.arguments);
+      const name = params?.name;
+      const isDiscovery = typeof name === 'string' && discoveryTools.some(tool => tool.name === name);
+      if (name !== searchTool.name && !isDiscovery) return rpcError(id, -32602, 'Unknown tool');
+      const args = params?.arguments ?? {};
+      const input = isDiscovery ? discoveryInput.safeParse(args) : searchInput.safeParse(args);
       if (!input.success) return reply({
         isError: true,
         content: [{ type: 'text', text: input.error.issues.map(issue => issue.message).join('. ') }],
       });
       try {
-        const data = await searchEvents(input.data);
+        const data = 'start' in input.data
+          ? await searchEvents(input.data)
+          : await searchDiscovery(String(name), input.data);
         return reply({ structuredContent: data, content: [{ type: 'text', text: JSON.stringify(data) }] });
       } catch (error) {
-        console.error('IRL MCP event search failed', error);
+        console.error('IRL MCP search failed', error);
         return reply({
           isError: true,
-          content: [{ type: 'text', text: 'IRL event listings are temporarily unavailable.' }],
+          content: [{ type: 'text', text: 'This IRL search is temporarily unavailable.' }],
         });
       }
     }
