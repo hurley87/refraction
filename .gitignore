@@ -43,3 +43,11 @@ contracts
 
 soroban-contracts/simple_payment/target/
 soroban-contracts/nft_collection/target/
+
+# expo / react native mobile app
+/mobile/node_modules/
+/mobile/.expo/
+/mobile/ios/
+/mobile/android/
+/mobile/.env
+!/mobile/.env.example

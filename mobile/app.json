@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "IRL",
+    "slug": "irl-card",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "irl",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.refraction.irl"
+    },
+    "android": {
+      "package": "com.refraction.irl",
+      "edgeToEdgeEnabled": true
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-font",
+      "./plugins/with-ios-deployment-target"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
