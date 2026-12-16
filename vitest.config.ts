@@ -14,6 +14,7 @@ export default defineConfig({
       '**/.next/**',
       '**/contracts/**',
       '**/hardhat/**',
+      'mobile/**',
       '**/src/__tests__/setup.ts',
     ],
     coverage: {
@@ -28,6 +29,7 @@ export default defineConfig({
         '**/.next/**',
         '**/contracts/**',
         '**/hardhat/**',
+        'mobile/**',
       ],
     },
   },

@@ -49,6 +49,13 @@ const nextConfig = {
     ignoreBuildErrors: true,
   },
   experimental: {
+    // Keep the nested Expo app from being treated as part of this Next app.
+    // mobile/ has its own yarn.lock; tracing from the repo root stops Next
+    // from walking that tree into serverless bundles.
+    outputFileTracingRoot: __dirname,
+    outputFileTracingExcludes: {
+      "*": ["mobile/**/*"],
+    },
     serverComponentsExternalPackages: [
       "@stellar/js-xdr",
       "@stellar/stellar-base",
