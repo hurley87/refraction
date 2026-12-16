@@ -1,5 +1,5 @@
 {
-  "buildCommand": "yarn build",
+  "buildCommand": "NODE_OPTIONS='--max-old-space-size=6144' yarn build",
   "installCommand": "yarn install --frozen-lockfile",
   "framework": "nextjs",
   "crons": [
