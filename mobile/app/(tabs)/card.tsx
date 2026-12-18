@@ -47,6 +47,7 @@ export default function IrlCardScreen() {
 
   const [cardId, setCardId] = useState<string | null>(null);
   const [chosenUsername, setChosenUsername] = useState<string | null>(null);
+  const [needsApprovalRetry, setNeedsApprovalRetry] = useState(false);
   const [isLoadingCards, setIsLoadingCards] = useState(false);
   const [isApplying, setIsApplying] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
@@ -158,6 +159,7 @@ export default function IrlCardScreen() {
       );
 
       setCardId(id);
+      setNeedsApprovalRetry(false);
 
       // Sync onboarded user to Supabase `players` once card onboarding completes.
       await syncPlayer({
@@ -165,6 +167,9 @@ export default function IrlCardScreen() {
         cardId: id,
       });
     } catch (err) {
+      if (cardId) {
+        setNeedsApprovalRetry(true);
+      }
       setActionError(
         err instanceof Error
           ? err.message
@@ -215,14 +220,16 @@ export default function IrlCardScreen() {
             {resolvedUsername ? `@${resolvedUsername}` : 'IRL Card'} ·{' '}
             {CARD_ENVIRONMENT}
           </Text>
-          <Pressable
-            accessibilityRole="button"
-            disabled={isApplying || isOpen}
-            onPress={() => void handleCardSignUp()}
-            style={styles.toolbarButton}
-          >
-            <Text style={styles.toolbarButtonText}>Finish card setup</Text>
-          </Pressable>
+          {needsApprovalRetry ? (
+            <Pressable
+              accessibilityRole="button"
+              disabled={isApplying || isOpen}
+              onPress={() => void handleCardSignUp()}
+              style={styles.toolbarButton}
+            >
+              <Text style={styles.toolbarButtonText}>Finish card setup</Text>
+            </Pressable>
+          ) : null}
         </View>
 
         {syncError || actionError ? (
