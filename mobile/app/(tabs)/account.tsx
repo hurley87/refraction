@@ -6,6 +6,7 @@ import {
   usePrivy,
 } from '@privy-io/expo';
 import { usePlayerSync } from '@/hooks/use-player-sync';
+import { CARD_ENVIRONMENT } from '@/lib/config';
 import { clearCachedPlayer } from '@/lib/storage';
 import { colors, typography } from '@/lib/theme';
 
@@ -22,7 +23,9 @@ function extractEmail(user: ReturnType<typeof usePrivy>['user']): string {
 export default function AccountScreen() {
   const { user, logout } = usePrivy();
   const wallet = user ? getAllUserEmbeddedEthereumWallets(user)[0] : undefined;
-  const { effectiveUsername, isSynced } = usePlayerSync(wallet?.address);
+  const { effectiveUsername, syncedCardId, isSynced } = usePlayerSync(
+    wallet?.address
+  );
   const [copied, setCopied] = useState(false);
 
   const email = extractEmail(user);
@@ -65,6 +68,17 @@ export default function AccountScreen() {
             ]}
           >
             {isSynced ? 'Synced to players' : 'Pending onboarding'}
+          </Text>
+        </View>
+
+        <View style={styles.row}>
+          <Text style={styles.label}>IRL Card ({CARD_ENVIRONMENT})</Text>
+          <Text
+            numberOfLines={1}
+            ellipsizeMode="middle"
+            style={[styles.value, styles.cardIdValue]}
+          >
+            {syncedCardId ?? 'Not issued yet'}
           </Text>
         </View>
 
@@ -136,6 +150,9 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontFamily: typography.medium,
     fontSize: 14,
+  },
+  cardIdValue: {
+    maxWidth: 180,
   },
   walletBlock: {
     borderTopWidth: 1,
