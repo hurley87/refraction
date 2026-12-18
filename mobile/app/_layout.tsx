@@ -12,6 +12,7 @@ import {
 } from '@expo-google-fonts/inter';
 import { PrivyProvider } from '@privy-io/expo';
 import { PrivyElements } from '@privy-io/expo/ui';
+import { base, baseSepolia, tempo, tempoModerato } from 'viem/chains';
 import { PRIVY_APP_ID, PRIVY_CLIENT_ID } from '@/lib/config';
 import { colors } from '@/lib/theme';
 
@@ -37,6 +38,7 @@ export default function RootLayout() {
         <PrivyProvider
           appId={PRIVY_APP_ID}
           clientId={PRIVY_CLIENT_ID}
+          supportedChains={[tempoModerato, tempo, base, baseSepolia]}
           config={{
             embedded: {
               ethereum: {
