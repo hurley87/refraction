@@ -1,4 +1,4 @@
-import { getApiBaseUrl } from './config';
+import { getApiBaseUrl, type CardEnvironment } from './config';
 
 export interface MobilePlayer {
   id?: number;
@@ -8,51 +8,81 @@ export interface MobilePlayer {
   total_points?: number;
 }
 
+export interface MobilePlayerCard {
+  id: number;
+  player_id: number;
+  card_id: string;
+  environment: CardEnvironment;
+  chain_id: string;
+  asset: string;
+  onboarded_at: string;
+  updated_at: string;
+}
+
+export interface MobileCardSyncInput {
+  cardId: string;
+  environment: CardEnvironment;
+  chainId: string;
+  asset: string;
+}
+
 interface ApiEnvelope<T> {
   success?: boolean;
   data?: T;
   error?: string;
 }
 
-export async function fetchPlayerByWallet(
-  walletAddress: string
-): Promise<MobilePlayer | null> {
-  const url = `${getApiBaseUrl()}/api/player?walletAddress=${encodeURIComponent(
-    walletAddress
+export async function fetchMobileOnboardingStatus(params: {
+  accessToken: string;
+  environment: CardEnvironment;
+}): Promise<{ player: MobilePlayer | null; card: MobilePlayerCard | null }> {
+  const url = `${getApiBaseUrl()}/api/mobile/onboarding?environment=${encodeURIComponent(
+    params.environment
   )}`;
-  const response = await fetch(url);
-  if (response.status === 404) {
-    return null;
-  }
+  const response = await fetch(url, {
+    headers: {
+      Authorization: `Bearer ${params.accessToken}`,
+    },
+  });
 
   const json = (await response.json().catch(() => ({}))) as ApiEnvelope<{
-    player?: MobilePlayer;
+    player: MobilePlayer | null;
+    card: MobilePlayerCard | null;
   }>;
-  if (!response.ok) {
-    throw new Error(json.error || 'Failed to load IRL player profile');
+
+  if (!response.ok || !json.success || !json.data) {
+    throw new Error(json.error || 'Failed to load IRL onboarding status');
   }
 
-  return json.data?.player ?? null;
+  return json.data;
 }
 
 export async function syncMobileOnboarding(params: {
   accessToken: string;
   username?: string;
-}): Promise<{ player: MobilePlayer; created: boolean }> {
+  card?: MobileCardSyncInput;
+}): Promise<{
+  player: MobilePlayer;
+  card: MobilePlayerCard | null;
+  created: boolean;
+}> {
   const url = `${getApiBaseUrl()}/api/mobile/onboarding`;
+  const payload: { username?: string; card?: MobileCardSyncInput } = {};
+  if (params.username) payload.username = params.username;
+  if (params.card) payload.card = params.card;
+
   const response = await fetch(url, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${params.accessToken}`,
     },
-    body: JSON.stringify(
-      params.username ? { username: params.username } : {}
-    ),
+    body: JSON.stringify(payload),
   });
 
   const json = (await response.json().catch(() => ({}))) as ApiEnvelope<{
     player: MobilePlayer;
+    card: MobilePlayerCard | null;
     created: boolean;
   }>;
 

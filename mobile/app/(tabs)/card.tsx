@@ -38,6 +38,7 @@ export default function IrlCardScreen() {
 
   const {
     effectiveUsername,
+    serverCardId,
     isSynced,
     isLoadingPlayer,
     isSyncing,
@@ -110,9 +111,11 @@ export default function IrlCardScreen() {
     void loadCards();
   }, [loadCards]);
 
-  // Idempotently ensure returning cardholders are synced in Supabase `players`.
+  // Idempotently ensure returning cardholders have both their players row and
+  // irl_card_id persisted in Supabase (checks serverCardId, not stale local cache).
   useEffect(() => {
-    if (!cardId || isSynced || isSyncing || !walletAddress) return;
+    if (!cardId || isLoadingPlayer || isSyncing || !walletAddress) return;
+    if (isSynced && serverCardId === cardId) return;
     void syncPlayer({
       username: resolvedUsername ?? undefined,
       cardId,
@@ -121,7 +124,9 @@ export default function IrlCardScreen() {
     });
   }, [
     cardId,
+    isLoadingPlayer,
     isSynced,
+    serverCardId,
     isSyncing,
     walletAddress,
     resolvedUsername,
@@ -256,7 +261,15 @@ export default function IrlCardScreen() {
           <CardSummaryView
             cardId={cardId}
             environment={CARD_ENVIRONMENT}
-            onReplaced={(newCardId) => setCardId(newCardId)}
+            onReplaced={(newCardId) => {
+              setCardId(newCardId);
+              void syncPlayer({
+                username: resolvedUsername ?? undefined,
+                cardId: newCardId,
+              }).catch(() => {
+                // Error surfaced via syncError banner.
+              });
+            }}
           />
         </View>
       </View>

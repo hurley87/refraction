@@ -3,15 +3,22 @@ import { z } from 'zod';
 import type { User } from '@privy-io/server-auth';
 import { getPrivyUserFromRequest } from '@/lib/api/privy';
 import { apiError, apiSuccess, apiValidationError } from '@/lib/api/response';
-import { createOrUpdatePlayer, getPlayerByWallet } from '@/lib/db/players';
+import { createOrUpdatePlayer } from '@/lib/db/players';
+import { getPlayerCard, upsertPlayerCard } from '@/lib/db/player-cards';
 import {
   isPostgresUniqueUsernameViolation,
   isUsernameTakenByOther,
 } from '@/lib/db/profiles';
 import { resolvePrivyEvmWalletAddress } from '@/lib/privy/resolve-evm-wallet-address';
-import { resolvePlayerForPrivyUser } from '@/lib/privy/resolve-player-for-privy-user';
+import {
+  findExistingPlayerForPrivyUser,
+  resolvePlayerForPrivyUser,
+} from '@/lib/privy/resolve-player-for-privy-user';
+import type { PlayerCard, PlayerCardEnvironment } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
+
+const cardEnvironmentSchema = z.enum(['sandbox', 'production']);
 
 const mobileOnboardingBodySchema = z.object({
   username: z
@@ -26,6 +33,14 @@ const mobileOnboardingBodySchema = z.object({
       (value) => /^[a-z0-9._-]+$/.test(value),
       'Username can only contain letters, numbers, dots, underscores, and hyphens'
     )
+    .optional(),
+  card: z
+    .object({
+      cardId: z.string().trim().min(1).max(128),
+      environment: cardEnvironmentSchema,
+      chainId: z.string().trim().min(1).max(64),
+      asset: z.string().trim().min(1).max(32),
+    })
     .optional(),
 });
 
@@ -53,10 +68,48 @@ function extractPrivyEmail(user: User): string | undefined {
 }
 
 /**
+ * GET /api/mobile/onboarding?environment=sandbox|production
+ * Returns the authenticated player and their environment-scoped `player_cards` row.
+ */
+export async function GET(request: NextRequest) {
+  const privyUser = await getPrivyUserFromRequest(request);
+  if (!privyUser) {
+    return apiError('Unauthorized', 401);
+  }
+
+  const rawEnv = request.nextUrl.searchParams.get('environment') ?? 'sandbox';
+  const parsedEnv = cardEnvironmentSchema.safeParse(rawEnv);
+  if (!parsedEnv.success) {
+    return apiError('Invalid environment', 400);
+  }
+
+  const evmWallet = resolvePrivyEvmWalletAddress(privyUser as never);
+
+  try {
+    const player = await findExistingPlayerForPrivyUser(
+      evmWallet ?? null,
+      privyUser
+    );
+    if (!player?.id) {
+      return apiSuccess({ player: null, card: null });
+    }
+
+    const card = await getPlayerCard(
+      player.id,
+      parsedEnv.data as PlayerCardEnvironment
+    );
+    return apiSuccess({ player, card });
+  } catch (error) {
+    console.error('Mobile onboarding GET error:', error);
+    return apiError('Failed to load mobile onboarding status', 500);
+  }
+}
+
+/**
  * POST /api/mobile/onboarding
  * Authenticates the caller via Privy Bearer token, resolves or creates their
- * Supabase `players` row (linked by EVM wallet or existing web account), and
- * persists their Privy email and chosen username.
+ * Supabase `players` row, persists their Privy email and chosen username, and
+ * upserts their environment-scoped `player_cards` row when `card` is provided.
  */
 export async function POST(request: NextRequest) {
   const privyUser = await getPrivyUserFromRequest(request);
@@ -85,6 +138,7 @@ export async function POST(request: NextRequest) {
   }
 
   const normalizedUsername = parsed.data.username;
+  const cardInput = parsed.data.card;
   if (normalizedUsername) {
     const taken = await isUsernameTakenByOther(normalizedUsername, evmWallet);
     if (taken) {
@@ -93,10 +147,9 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const existingByWallet = await getPlayerByWallet(evmWallet);
-    const created = !existingByWallet;
-
-    let player = await resolvePlayerForPrivyUser(evmWallet, privyUser);
+    const resolved = await resolvePlayerForPrivyUser(evmWallet, privyUser);
+    let player = resolved.player;
+    const created = resolved.created;
 
     const privyEmail = extractPrivyEmail(privyUser);
     const needsEmailUpdate = Boolean(privyEmail && !player.email?.trim());
@@ -123,7 +176,18 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    return apiSuccess({ player, created });
+    let card: PlayerCard | null = null;
+    if (cardInput && player.id != null) {
+      card = await upsertPlayerCard({
+        playerId: player.id,
+        cardId: cardInput.cardId,
+        environment: cardInput.environment,
+        chainId: cardInput.chainId,
+        asset: cardInput.asset,
+      });
+    }
+
+    return apiSuccess({ player, card, created });
   } catch (error) {
     console.error('Mobile onboarding API error:', error);
     return apiError('Failed to complete mobile onboarding', 500);

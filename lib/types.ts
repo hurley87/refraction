@@ -18,6 +18,22 @@ export type Player = {
   updated_at?: string;
 };
 
+export type PlayerCardEnvironment = 'sandbox' | 'production';
+
+/**
+ * Privy/Bridge virtual IRL Card linked to a player, scoped by environment.
+ */
+export type PlayerCard = {
+  id: number;
+  player_id: number;
+  card_id: string;
+  environment: PlayerCardEnvironment;
+  chain_id: string;
+  asset: string;
+  onboarded_at: string;
+  updated_at: string;
+};
+
 /**
  * Venue category summary embedded on locations (joined from `categories`).
  */
