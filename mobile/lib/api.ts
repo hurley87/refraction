@@ -140,3 +140,109 @@ export async function subscribeToNewsletter(
     message: 'Thanks for subscribing!',
   };
 }
+
+export interface DiceVenueDto {
+  name: string;
+  city?: string | null;
+  country?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+}
+
+export interface DiceImageDto {
+  url: string;
+  type?: string | null;
+}
+
+export interface DiceEventDto {
+  id: string;
+  name: string;
+  description?: string | null;
+  startDatetime?: string | null;
+  endDatetime?: string | null;
+  images?: DiceImageDto[] | null;
+  venues?: DiceVenueDto[] | null;
+  hidden?: boolean | null;
+  state?: string | null;
+}
+
+export interface ManualEventDto {
+  id?: string;
+  title: string;
+  thumbnailUrl: string;
+  date: string;
+  endDate?: string | null;
+  city: string;
+  mapsLink?: string | null;
+  rsvpLink: string;
+  hosted?: boolean;
+  isFeatured?: boolean;
+  citySlug?: string | null;
+}
+
+export interface CityDto {
+  id: string;
+  name: string;
+  slug: string;
+  aliases?: string[];
+}
+
+export async function fetchDiceEvents(): Promise<DiceEventDto[]> {
+  const url = `${getApiBaseUrl()}/api/dice/events`;
+  const response = await fetch(url);
+  const json = (await response.json().catch(() => ({}))) as ApiEnvelope<{
+    events?: DiceEventDto[];
+  }>;
+  if (!response.ok || !json.success) {
+    const message = json.error || `HTTP ${response.status} loading DICE events`;
+    console.warn(`[events] GET ${url} failed:`, message);
+    throw new Error(message);
+  }
+  return Array.isArray(json.data?.events) ? json.data.events : [];
+}
+
+export async function fetchManualEvents(): Promise<ManualEventDto[]> {
+  const url = `${getApiBaseUrl()}/api/manual-events`;
+  const response = await fetch(url);
+  const json = (await response.json().catch(() => ({}))) as ApiEnvelope<
+    ManualEventDto[]
+  >;
+  if (!response.ok || !json.success) {
+    const message = json.error || `HTTP ${response.status} loading manual events`;
+    console.warn(`[events] GET ${url} failed:`, message);
+    throw new Error(message);
+  }
+  return Array.isArray(json.data) ? json.data : [];
+}
+
+export async function fetchFeaturedDiceEventIds(): Promise<string[]> {
+  const url = `${getApiBaseUrl()}/api/dice/featured`;
+  const response = await fetch(url);
+  const json = (await response.json().catch(() => ({}))) as ApiEnvelope<{
+    diceEventIds?: string[];
+  }>;
+  if (!response.ok || !json.success) {
+    console.warn(
+      `[events] GET ${url} failed:`,
+      json.error || `HTTP ${response.status}`
+    );
+    return [];
+  }
+  return Array.isArray(json.data?.diceEventIds) ? json.data.diceEventIds : [];
+}
+
+export async function fetchActiveCities(): Promise<CityDto[]> {
+  const url = `${getApiBaseUrl()}/api/cities`;
+  const response = await fetch(url);
+  const json = (await response.json().catch(() => ({}))) as ApiEnvelope<
+    CityDto[]
+  >;
+  if (!response.ok || !json.success) {
+    console.warn(
+      `[events] GET ${url} failed:`,
+      json.error || `HTTP ${response.status}`
+    );
+    return [];
+  }
+  return Array.isArray(json.data) ? json.data : [];
+}

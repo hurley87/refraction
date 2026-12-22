@@ -9,9 +9,10 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { type Href, useRouter } from 'expo-router';
 import { usePrivy } from '@privy-io/expo';
 import { useLogin } from '@privy-io/expo/ui';
+import { EventsOnHomeSection } from '@/components/home/events-on-home-section';
 import { IrlCardHeroSection } from '@/components/home/irl-card-hero-section';
 import { MobileFooter } from '@/components/layout/mobile-footer';
 import { MobileHeader } from '@/components/layout/mobile-header';
@@ -102,7 +103,7 @@ export default function HomeScreen() {
       handleLogoPress();
       return;
     }
-    router.push(route);
+    router.push(route as Href);
   };
 
   const renderSection = (key: HomeSectionKey) => {
@@ -117,10 +118,16 @@ export default function HomeScreen() {
             onPrimaryAction={handlePrimaryAction}
           />
         );
+      case 'events':
+        return (
+          <EventsOnHomeSection
+            key={key}
+            onExploreEvents={() => router.push('/events' as Href)}
+          />
+        );
       case 'city-guides':
       case 'membership-rewards':
       case 'venue-network':
-      case 'events':
         return null;
     }
   };
