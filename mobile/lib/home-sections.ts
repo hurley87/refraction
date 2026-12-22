@@ -20,5 +20,5 @@ export const HOME_SECTIONS: readonly HomeSectionConfig[] = [
   { key: 'city-guides', label: 'City Guides', enabled: false },
   { key: 'membership-rewards', label: 'Rewards', enabled: false },
   { key: 'venue-network', label: 'Venue Network', enabled: false },
-  { key: 'events', label: 'Events', enabled: false },
+  { key: 'events', label: 'Events', enabled: true },
 ] as const;

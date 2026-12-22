@@ -46,6 +46,15 @@ module.exports = function withIosDeploymentTarget(config) {
         end
       end
     end
+
+    # Disable fmt consteval for Apple Clang in Xcode 26/27.
+    fmt_base_h = File.join(installer.sandbox.root, 'fmt', 'include', 'fmt', 'base.h')
+    if File.exist?(fmt_base_h)
+      File.chmod(0644, fmt_base_h)
+      fmt_src = File.read(fmt_base_h)
+      patched = fmt_src.gsub('#  define FMT_USE_CONSTEVAL 1', '#  define FMT_USE_CONSTEVAL 0')
+      File.write(fmt_base_h, patched) if patched != fmt_src
+    end
 `;
         contents = contents.replace(
           'post_install do |installer|',
