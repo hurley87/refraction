@@ -1,9 +1,11 @@
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { Redirect, Tabs } from 'expo-router';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { Redirect, Tabs, useRouter } from 'expo-router';
 import { usePrivy } from '@privy-io/expo';
+import { IrlLogoWhite } from '@/components/icons/irl-icons';
 import { colors, typography } from '@/lib/theme';
 
 export default function TabsLayout() {
+  const router = useRouter();
   const { isReady, user } = usePrivy();
 
   if (!isReady) {
@@ -25,6 +27,20 @@ export default function TabsLayout() {
         headerTintColor: colors.text,
         headerTitleStyle: { fontFamily: typography.semiBold },
         headerShadowVisible: false,
+        headerLeft: () => (
+          <Pressable
+            accessibilityLabel="Back to Home"
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={() => router.replace('/')}
+            style={({ pressed }) => [
+              styles.homeButton,
+              pressed && styles.homeButtonPressed,
+            ]}
+          >
+            <IrlLogoWhite width={52} height={42} />
+          </Pressable>
+        ),
         tabBarStyle: {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
@@ -61,5 +77,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.background,
+  },
+  homeButton: {
+    marginLeft: 12,
+    justifyContent: 'center',
+  },
+  homeButtonPressed: {
+    opacity: 0.72,
   },
 });

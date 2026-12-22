@@ -22,6 +22,10 @@ export default function RootLayout() {
     Inter_400Regular,
     Inter_500Medium,
     Inter_600SemiBold,
+    'SpecialGothic-Regular': require('@/assets/fonts/SpecialGothic-Regular.otf'),
+    'SpecialGothic-Bold': require('@/assets/fonts/SpecialGothic-Bold.otf'),
+    'SpecialGothicExpanded-Regular': require('@/assets/fonts/SpecialGothicExpanded-Regular.otf'),
+    'SpecialGothicExpanded-SemiBold': require('@/assets/fonts/SpecialGothicExpanded-SemiBold.otf'),
   });
 
   if (!fontsLoaded) {
