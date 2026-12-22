@@ -94,3 +94,49 @@ export async function syncMobileOnboarding(params: {
 
   return json.data;
 }
+
+export type NewsletterSubscribeResult =
+  | { status: 'success'; message: string }
+  | { status: 'already-subscribed'; message: string };
+
+export async function subscribeToNewsletter(
+  email: string
+): Promise<NewsletterSubscribeResult> {
+  const trimmed = email.trim();
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!emailRegex.test(trimmed)) {
+    throw new Error('Please enter a valid email address.');
+  }
+
+  const url = `${getApiBaseUrl()}/api/newsletter`;
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: trimmed }),
+  });
+
+  const json = (await response.json().catch(() => ({}))) as ApiEnvelope<{
+    alreadySubscribed?: boolean;
+  }> & { alreadySubscribed?: boolean };
+
+  if (!response.ok) {
+    throw new Error(
+      json.error || 'Failed to subscribe. Please try again.'
+    );
+  }
+
+  const isAlreadySubscribed = Boolean(
+    json.data?.alreadySubscribed ?? json.alreadySubscribed
+  );
+  if (isAlreadySubscribed) {
+    return {
+      status: 'already-subscribed',
+      message: 'You are already subscribed!',
+    };
+  }
+
+  return {
+    status: 'success',
+    message: 'Thanks for subscribing!',
+  };
+}
