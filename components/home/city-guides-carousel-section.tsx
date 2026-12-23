@@ -2,59 +2,11 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { FEATURED_VENUES as VENUES } from '@/lib/home/featured-venues';
 
 import { WelcomeEllipse } from '@/components/shared/welcome-ellipse';
 
-const VENUES = [
-  {
-    name: 'Rasa Space',
-    neighborhood: 'Raffles Place',
-    city: 'Singapore',
-    backgroundImage: '/homepage/rasa-space.jpg',
-    mapLat: 1.3521,
-    mapLng: 103.8198,
-  },
-  {
-    name: 'ESP Hi-Fi',
-    neighborhood: 'Santa Fe Arts District',
-    city: 'Denver',
-    backgroundImage: '/homepage/cities/esp-hifi.jpg',
-    mapLat: 39.7392,
-    mapLng: -104.9903,
-  },
-  {
-    name: 'Standard Time',
-    neighborhood: 'Greater Toronto Area',
-    city: 'Toronto',
-    backgroundImage: '/homepage/cities/standard-time.jpg',
-    mapLat: 43.6532,
-    mapLng: -79.3832,
-  },
-  {
-    name: 'Doka',
-    neighborhood: 'Amsterdam-Oost',
-    city: 'Amsterdam',
-    backgroundImage: '/homepage/cities/doka.jpg',
-    mapLat: 52.3676,
-    mapLng: 4.9041,
-  },
-  {
-    name: 'Public Records',
-    neighborhood: 'Brooklyn',
-    city: 'New York City',
-    backgroundImage: '/homepage/cities/public-records.jpg',
-    mapLat: 40.7128,
-    mapLng: -74.006,
-  },
-  {
-    name: 'Yu Yu',
-    neighborhood: 'Juárez',
-    city: 'Mexico City',
-    backgroundImage: '/homepage/cities/yuyu.jpg',
-    mapLat: 19.4326,
-    mapLng: -99.1332,
-  },
-];
+
 
 function TabLine({ active }: { active: boolean }) {
   return (
