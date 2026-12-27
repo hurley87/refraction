@@ -17,7 +17,7 @@ export interface HomeSectionConfig {
 
 export const HOME_SECTIONS: readonly HomeSectionConfig[] = [
   { key: 'irl-card-hero', label: 'IRL Card', enabled: true },
-  { key: 'city-guides', label: 'City Guides', enabled: false },
+  { key: 'city-guides', label: 'City Guides', enabled: true },
   { key: 'membership-rewards', label: 'Rewards', enabled: false },
   { key: 'venue-network', label: 'Venue Network', enabled: false },
   { key: 'events', label: 'Events', enabled: true },
