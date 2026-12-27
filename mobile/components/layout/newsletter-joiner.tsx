@@ -118,21 +118,26 @@ export function NewsletterJoiner() {
 
 const styles = StyleSheet.create({
   container: {
-    gap: 14,
+    width: '100%',
+    alignItems: 'center',
+    gap: 16,
   },
   headingRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    justifyContent: 'center',
+    gap: 8,
   },
   heading: {
     color: colors.text,
     fontFamily: typography.bold,
-    fontSize: 20,
+    fontSize: 19,
     lineHeight: 24,
     flexShrink: 1,
+    textAlign: 'center',
   },
   inputRow: {
+    width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
@@ -164,15 +169,18 @@ const styles = StyleSheet.create({
     color: colors.success,
     fontFamily: typography.regular,
     fontSize: 14,
+    textAlign: 'center',
   },
   infoText: {
     color: colors.info,
     fontFamily: typography.regular,
     fontSize: 14,
+    textAlign: 'center',
   },
   errorText: {
     color: colors.danger,
     fontFamily: typography.regular,
     fontSize: 14,
+    textAlign: 'center',
   },
 });
