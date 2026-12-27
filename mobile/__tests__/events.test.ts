@@ -3,8 +3,10 @@ import {
   filterEvents,
   formatEventDateChip,
   formatEventRowEyebrow,
+  getHomeTicketActionLabel,
   mergePublicEvents,
   resolveEventMapUrl,
+  selectHomepageEvents,
   splitEvents,
 } from '@/lib/events';
 import type { CityDto, DiceEventDto, ManualEventDto } from '@/lib/api';
@@ -161,6 +163,39 @@ describe('mobile events helpers', () => {
     );
     expect(resolveEventMapUrl(diceEvt, 'android')).toContain(
       'https://www.google.com/maps/search/?api=1&query=51.5072,-0.1276'
+    );
+  });
+
+  it('selects hero event and carousel events without duplicates', () => {
+    const merged = mergePublicEvents(SAMPLE_DICE, SAMPLE_MANUAL, SAMPLE_CITIES);
+    const [first, second, third] = merged;
+
+    // When multiple featured events exist, hero is first and carousel holds the rest.
+    const multiFeatured = selectHomepageEvents([first, second, third], []);
+    expect(multiFeatured.heroEvent?.id).toBe(first.id);
+    expect(multiFeatured.carouselEvents.map((e) => e.id)).toEqual([
+      second.id,
+      third.id,
+    ]);
+
+    // When only one featured event exists, carousel falls back to upcoming events.
+    const singleFeatured = selectHomepageEvents([first], [first, second, third]);
+    expect(singleFeatured.heroEvent?.id).toBe(first.id);
+    expect(singleFeatured.carouselEvents.map((e) => e.id)).toEqual([
+      second.id,
+      third.id,
+    ]);
+  });
+
+  it('formats homepage ticket action labels for RA, DICE, and generic RSVP links', () => {
+    expect(getHomeTicketActionLabel('https://ra.co/events/123', true)).toBe(
+      'VIEW ON RA'
+    );
+    expect(getHomeTicketActionLabel('https://dice.fm/event/abc', false)).toBe(
+      'VIEW ON DICE'
+    );
+    expect(getHomeTicketActionLabel('https://irl.energy/rsvp', true)).toBe(
+      'VIEW'
     );
   });
 });

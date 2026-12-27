@@ -72,14 +72,17 @@ export function MobileFooter() {
 
 const styles = StyleSheet.create({
   container: {
-    paddingHorizontal: 16,
-    paddingTop: 32,
+    paddingHorizontal: 24,
+    paddingTop: 40,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: 'rgba(255, 255, 255, 0.12)',
-    gap: 28,
+    alignItems: 'center',
+    gap: 36,
   },
   followBlock: {
-    gap: 10,
+    width: '100%',
+    alignItems: 'center',
+    gap: 12,
   },
   followLabel: {
     color: '#EDEDED',
@@ -87,20 +90,24 @@ const styles = StyleSheet.create({
     fontSize: 11,
     letterSpacing: 1.1,
     textTransform: 'uppercase',
+    textAlign: 'center',
   },
   socialRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    justifyContent: 'center',
+    gap: 24,
   },
   socialButton: {
-    width: 44,
-    height: 44,
+    width: 48,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },
   brandBlock: {
-    gap: 10,
+    width: '100%',
+    alignItems: 'center',
+    gap: 12,
     paddingTop: 4,
   },
   copyright: {
@@ -108,6 +115,7 @@ const styles = StyleSheet.create({
     fontFamily: typography.expanded,
     fontSize: 10,
     letterSpacing: 0.4,
+    textAlign: 'center',
   },
   pressed: {
     opacity: 0.72,

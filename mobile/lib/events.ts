@@ -466,3 +466,54 @@ export function getTicketPlatformLabel(
   }
   return 'RSVP';
 }
+
+/** Uppercase ticket action label matching web `IRLTourSection`. */
+export function getHomeTicketActionLabel(
+  ticketsUrl: string,
+  isManual: boolean
+): string {
+  const lower = ticketsUrl.toLowerCase();
+  if (lower.includes('ra.co') || lower.includes('residentadvisor')) {
+    return 'VIEW ON RA';
+  }
+  if (lower.includes('dice.fm') || !isManual) {
+    return 'VIEW ON DICE';
+  }
+  return 'VIEW';
+}
+
+/**
+ * Selects the homepage hero event and the horizontal carousel events below it.
+ * Mirrors web `IRLTourSection` when multiple featured events exist (no duplicates);
+ * falls back to upcoming events for the carousel when 0–1 events are featured.
+ */
+export function selectHomepageEvents(
+  featuredEvents: readonly PublicEvent[],
+  upcomingEvents: readonly PublicEvent[],
+  maxFallbackCarousel = 5
+): {
+  heroEvent: PublicEvent | null;
+  carouselEvents: PublicEvent[];
+} {
+  const heroEvent = featuredEvents[0] ?? upcomingEvents[0] ?? null;
+  if (!heroEvent) {
+    return { heroEvent: null, carouselEvents: [] };
+  }
+
+  const remainingFeatured = featuredEvents.filter(
+    (event) => event.id !== heroEvent.id
+  );
+  if (remainingFeatured.length > 0) {
+    return {
+      heroEvent,
+      carouselEvents: remainingFeatured,
+    };
+  }
+
+  return {
+    heroEvent,
+    carouselEvents: upcomingEvents
+      .filter((event) => event.id !== heroEvent.id)
+      .slice(0, maxFallbackCarousel),
+  };
+}
