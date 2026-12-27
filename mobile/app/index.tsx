@@ -12,6 +12,7 @@ import {
 import { type Href, useRouter } from 'expo-router';
 import { usePrivy } from '@privy-io/expo';
 import { useLogin } from '@privy-io/expo/ui';
+import { CityGuidesOnHomeSection } from '@/components/home/city-guides-on-home-section';
 import { EventsOnHomeSection } from '@/components/home/events-on-home-section';
 import { IrlCardHeroSection } from '@/components/home/irl-card-hero-section';
 import { MobileFooter } from '@/components/layout/mobile-footer';
@@ -126,6 +127,13 @@ export default function HomeScreen() {
           />
         );
       case 'city-guides':
+        return (
+          <CityGuidesOnHomeSection
+            key={key}
+            onExploreGuides={() => router.push('/city-guides' as Href)}
+            onOpenGuide={(route) => router.push(route as Href)}
+          />
+        );
       case 'membership-rewards':
       case 'venue-network':
         return null;

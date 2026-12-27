@@ -1,4 +1,9 @@
 import { getApiBaseUrl, type CardEnvironment } from './config';
+import type {
+  CityGuidesHubResponseDto,
+  CityGuideUnlockLocationsDto,
+  GuideDetailResponseDto,
+} from './guides';
 
 export interface MobilePlayer {
   id?: number;
@@ -245,4 +250,70 @@ export async function fetchActiveCities(): Promise<CityDto[]> {
     return [];
   }
   return Array.isArray(json.data) ? json.data : [];
+}
+
+export async function fetchCityGuidesHub(): Promise<CityGuidesHubResponseDto> {
+  const url = `${getApiBaseUrl()}/api/city-guides`;
+  const response = await fetch(url);
+  const json = (await response.json().catch(() => ({}))) as ApiEnvelope<
+    CityGuidesHubResponseDto
+  >;
+  if (!response.ok || !json.success || !json.data) {
+    const message = json.error || `HTTP ${response.status} loading city guides`;
+    console.warn(`[guides] GET ${url} failed:`, message);
+    throw new Error(message);
+  }
+  return {
+    featured: json.data.featured ?? null,
+    guides: Array.isArray(json.data.guides) ? json.data.guides : [],
+  };
+}
+
+export async function fetchGuideDetail(
+  slug: string,
+  accessToken?: string | null
+): Promise<GuideDetailResponseDto> {
+  const url = `${getApiBaseUrl()}/api/city-guides/${encodeURIComponent(slug)}`;
+  const response = await fetch(url, {
+    headers: accessToken
+      ? { Authorization: `Bearer ${accessToken}` }
+      : undefined,
+  });
+  const json = (await response.json().catch(() => ({}))) as ApiEnvelope<
+    GuideDetailResponseDto
+  >;
+  if (!response.ok || !json.success || !json.data) {
+    const message = json.error || `HTTP ${response.status} loading guide`;
+    console.warn(`[guides] GET ${url} failed:`, message);
+    throw new Error(message);
+  }
+  return json.data;
+}
+
+export async function unlockCityGuideLocations(params: {
+  slug: string;
+  accessToken: string;
+  fromGate?: boolean;
+}): Promise<CityGuideUnlockLocationsDto> {
+  const query = params.fromGate
+    ? `?from_gate=1&guide_slug=${encodeURIComponent(params.slug)}`
+    : '';
+  const url = `${getApiBaseUrl()}/api/city-guides/${encodeURIComponent(
+    params.slug
+  )}/locations${query}`;
+  const response = await fetch(url, {
+    headers: {
+      Authorization: `Bearer ${params.accessToken}`,
+    },
+  });
+  const json = (await response.json().catch(() => ({}))) as ApiEnvelope<
+    CityGuideUnlockLocationsDto
+  >;
+  if (!response.ok || !json.success || !json.data) {
+    const message =
+      json.error || `HTTP ${response.status} unlocking city guide locations`;
+    console.warn(`[guides] GET ${url} failed:`, message);
+    throw new Error(message);
+  }
+  return json.data;
 }
