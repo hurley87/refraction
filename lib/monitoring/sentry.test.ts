@@ -7,6 +7,7 @@ import {
   isEip1193ProviderNoise,
   isExtensionStackOverflowNoise,
   isIndexedDbNoiseError,
+  isJsonParseUnexpectedEndSyntaxNoise,
   isPrivyEmbeddedWalletHttpsNoise,
   isPrivyWalletProviderOnNoise,
   isStorageSecurityError,
@@ -939,6 +940,48 @@ describe('sentryBeforeSend', () => {
       },
     };
 
+    expect(sentryBeforeSend(event)).toEqual(event);
+  });
+
+  it('returns null for frameless JSON unexpected end SyntaxError (JAVASCRIPT-NEXTJS-2E)', () => {
+    const event = {
+      request: { url: 'https://www.irl.energy/map' },
+      exception: {
+        values: [
+          {
+            type: 'SyntaxError',
+            value: 'SyntaxError: Unexpected end of input',
+          },
+        ],
+      },
+    };
+
+    expect(isJsonParseUnexpectedEndSyntaxNoise(event)).toBe(true);
+    expect(sentryBeforeSend(event)).toBeNull();
+  });
+
+  it('forwards JSON parse SyntaxError when app bundle frames are present (JAVASCRIPT-NEXTJS-2E)', () => {
+    const event = {
+      request: { url: 'https://www.irl.energy/map' },
+      exception: {
+        values: [
+          {
+            type: 'SyntaxError',
+            value: 'SyntaxError: Unexpected end of JSON input',
+            stacktrace: {
+              frames: [
+                {
+                  filename: 'app:///_next/static/chunks/app/layout.js',
+                  abs_path: 'app:///_next/static/chunks/app/layout.js',
+                },
+              ],
+            },
+          },
+        ],
+      },
+    };
+
+    expect(isJsonParseUnexpectedEndSyntaxNoise(event)).toBe(false);
     expect(sentryBeforeSend(event)).toEqual(event);
   });
 });

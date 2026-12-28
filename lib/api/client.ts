@@ -37,7 +37,7 @@ export async function apiClient<T>(
     throw error;
   }
 
-  const json: ApiResponse<T> = await response.json();
+  const json = await readApiResponseJson<ApiResponse<T>>(response);
 
   if (!response.ok || !json.success) {
     throw new ApiError(
@@ -48,4 +48,24 @@ export async function apiClient<T>(
   }
 
   return json.data as T;
+}
+
+/** Parse standardized API JSON without bubbling raw SyntaxError on empty/truncated bodies. */
+export async function readApiResponseJson<T>(response: Response): Promise<T> {
+  const text = await response.text();
+  if (!text.trim()) {
+    throw new ApiError(
+      response.status,
+      response.ok ? 'Empty response body' : 'Request failed'
+    );
+  }
+
+  try {
+    return JSON.parse(text) as T;
+  } catch (error) {
+    throw new ApiError(response.status, 'Invalid JSON response', {
+      parseError: error instanceof Error ? error.message : String(error),
+      bodyPreview: text.slice(0, 200),
+    });
+  }
 }
