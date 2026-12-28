@@ -39,4 +39,40 @@ describe('apiClient', () => {
 
     await expect(apiClient('/api/tiers')).rejects.toBe(syntaxError);
   });
+
+  it('wraps empty JSON bodies as ApiError instead of SyntaxError (NEXTJS-2E)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response('', {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      )
+    );
+
+    await expect(apiClient('/api/tiers')).rejects.toMatchObject({
+      name: 'ApiError',
+      status: 200,
+      message: 'Empty response body',
+    } satisfies Partial<ApiError>);
+  });
+
+  it('wraps invalid JSON bodies as ApiError (NEXTJS-2E)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response('{', {
+          status: 500,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      )
+    );
+
+    await expect(apiClient('/api/tiers')).rejects.toMatchObject({
+      name: 'ApiError',
+      status: 500,
+      message: 'Invalid JSON response',
+    } satisfies Partial<ApiError>);
+  });
 });

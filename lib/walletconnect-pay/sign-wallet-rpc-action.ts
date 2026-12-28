@@ -1,4 +1,4 @@
-import type { Action } from "@walletconnect/pay";
+import type { Action } from '@walletconnect/pay';
 
 /** EIP-1193 shape used by Privy / browser wallets with Pay RPC payloads. */
 export type BrowserProvider = {
@@ -6,7 +6,7 @@ export type BrowserProvider = {
 };
 
 function isEvmAddress(value: unknown): value is `0x${string}` {
-  return typeof value === "string" && /^0x[a-fA-F0-9]{40}$/.test(value);
+  return typeof value === 'string' && /^0x[a-fA-F0-9]{40}$/.test(value);
 }
 
 function caip2ChainIdToNumber(chainId: string): number {
@@ -33,27 +33,33 @@ export async function signWalletRpcAction(
   const numericChain = caip2ChainIdToNumber(chainId);
   await options.switchChain(numericChain);
 
-  const parsedParams: unknown = JSON.parse(paramsJson);
+  let parsedParams: unknown;
+  try {
+    parsedParams = JSON.parse(paramsJson);
+  } catch {
+    throw new Error('Invalid wallet RPC params JSON from payment action');
+  }
 
   switch (method) {
-    case "eth_sendTransaction": {
-      const tx = (Array.isArray(parsedParams)
-        ? (parsedParams as Record<string, unknown>[])[0]
-        : (parsedParams as Record<string, unknown>)) ?? {};
+    case 'eth_sendTransaction': {
+      const tx =
+        (Array.isArray(parsedParams)
+          ? (parsedParams as Record<string, unknown>[])[0]
+          : (parsedParams as Record<string, unknown>)) ?? {};
       const txForAccount = {
         ...tx,
         ...(options.accountAddress ? { from: options.accountAddress } : {}),
       };
       const hash = await provider.request({
-        method: "eth_sendTransaction",
+        method: 'eth_sendTransaction',
         params: [txForAccount],
       });
-      return typeof hash === "string" ? hash : String(hash);
+      return typeof hash === 'string' ? hash : String(hash);
     }
-    case "eth_signTypedData_v4": {
+    case 'eth_signTypedData_v4': {
       const tuple = parsedParams as unknown[];
       if (!Array.isArray(tuple) || tuple.length < 2) {
-        throw new Error("eth_signTypedData_v4: expected [address, typedData]");
+        throw new Error('eth_signTypedData_v4: expected [address, typedData]');
       }
       const [rawAddress, typedData] = tuple;
       const address =
@@ -62,21 +68,21 @@ export async function signWalletRpcAction(
           ? rawAddress
           : (() => {
               throw new Error(
-                "eth_signTypedData_v4: signer address missing or invalid"
+                'eth_signTypedData_v4: signer address missing or invalid'
               );
             })());
       const typedDataPayload =
-        typeof typedData === "string" ? typedData : JSON.stringify(typedData);
+        typeof typedData === 'string' ? typedData : JSON.stringify(typedData);
       const sig = await provider.request({
-        method: "eth_signTypedData_v4",
+        method: 'eth_signTypedData_v4',
         params: [address, typedDataPayload],
       });
-      return typeof sig === "string" ? sig : String(sig);
+      return typeof sig === 'string' ? sig : String(sig);
     }
-    case "personal_sign": {
+    case 'personal_sign': {
       const tuple = parsedParams as unknown[];
       if (!Array.isArray(tuple) || tuple.length < 2) {
-        throw new Error("personal_sign: expected [message, address]");
+        throw new Error('personal_sign: expected [message, address]');
       }
       const [first, second] = tuple;
       const [messageParam, signerParam] =
@@ -88,17 +94,19 @@ export async function signWalletRpcAction(
         (isEvmAddress(signerParam)
           ? signerParam
           : (() => {
-              throw new Error("personal_sign: signer address missing or invalid");
+              throw new Error(
+                'personal_sign: signer address missing or invalid'
+              );
             })());
       const message =
-        typeof messageParam === "string"
+        typeof messageParam === 'string'
           ? messageParam
           : JSON.stringify(messageParam);
       const sig = await provider.request({
-        method: "personal_sign",
+        method: 'personal_sign',
         params: [message, address],
       });
-      return typeof sig === "string" ? sig : String(sig);
+      return typeof sig === 'string' ? sig : String(sig);
     }
     default:
       throw new Error(`Unsupported RPC method: ${method}`);

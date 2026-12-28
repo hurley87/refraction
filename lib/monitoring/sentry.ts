@@ -91,6 +91,48 @@ function frameLooksLikeAppBundle(filename?: string, absPath?: string): boolean {
  * ship these as frameless RangeErrors (stack capture fails once full), so
  * `eventFromInjectedScript` alone misses them — same cluster as NEXTJS-B.
  */
+/**
+ * Empty or truncated JSON.parse (extensions, corrupted storage, blank fetch bodies)
+ * often surfaces as SyntaxError with no usable stack or injected-script frames.
+ */
+export function isJsonParseUnexpectedEndSyntaxNoise(
+  event: SentryEventLike
+): boolean {
+  const values = event.exception?.values;
+  if (!values?.length) return false;
+
+  for (const ex of values) {
+    const type = (ex.type ?? '').toLowerCase();
+    if (type !== 'syntaxerror') continue;
+
+    const value = (ex.value ?? '').toLowerCase();
+    if (
+      !value.includes('unexpected end of input') &&
+      !value.includes('unexpected end of json input')
+    ) {
+      continue;
+    }
+
+    if (eventFromInjectedScript(event)) {
+      return true;
+    }
+
+    const frames = ex.stacktrace?.frames;
+    if (!frames?.length) {
+      return true;
+    }
+
+    const hasAppFrame = frames.some((frame) =>
+      frameLooksLikeAppBundle(frame.filename, frame.abs_path)
+    );
+    if (!hasAppFrame) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 export function isExtensionStackOverflowNoise(event: SentryEventLike): boolean {
   const values = event.exception?.values;
   if (!values?.length) return false;
@@ -541,6 +583,10 @@ export function sentryBeforeSend<T extends SentryEventLike>(
   }
 
   if (isExtensionStackOverflowNoise(event)) {
+    return null;
+  }
+
+  if (isJsonParseUnexpectedEndSyntaxNoise(event)) {
     return null;
   }
 

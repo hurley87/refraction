@@ -26,7 +26,8 @@ class TypedStorage<T> {
   private readonly storage: Storage;
 
   constructor() {
-    this.storage = typeof window !== "undefined" ? localStorage : ({} as Storage);
+    this.storage =
+      typeof window !== 'undefined' ? localStorage : ({} as Storage);
   }
 
   public get length(): number {
@@ -39,9 +40,9 @@ class TypedStorage<T> {
 
   public getItem<U extends keyof T>(
     key: U,
-    retrievalMode: "fail" | "raw" | "safe" = "fail",
+    retrievalMode: 'fail' | 'raw' | 'safe' = 'safe'
   ): T[U] | null {
-    if (typeof window === "undefined") return null;
+    if (typeof window === 'undefined') return null;
     const item = this.storage?.getItem(key.toString());
 
     if (item == null) {
@@ -52,9 +53,9 @@ class TypedStorage<T> {
       return JSON.parse(item) as T[U];
     } catch (error) {
       switch (retrievalMode) {
-        case "safe":
+        case 'safe':
           return null;
-        case "raw":
+        case 'raw':
           return item as unknown as T[U];
         default:
           throw error;
@@ -63,17 +64,17 @@ class TypedStorage<T> {
   }
 
   public setItem<U extends keyof T>(key: U, value: T[U]): void {
-    if (typeof window === "undefined") return;
+    if (typeof window === 'undefined') return;
     this.storage?.setItem(key.toString(), JSON.stringify(value));
   }
 
   public removeItem<U extends keyof T>(key: U): void {
-    if (typeof window === "undefined") return;
+    if (typeof window === 'undefined') return;
     this.storage?.removeItem(key.toString());
   }
 
   public clear(): void {
-    if (typeof window === "undefined") return;
+    if (typeof window === 'undefined') return;
     this.storage?.clear();
   }
 }
