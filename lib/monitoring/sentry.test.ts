@@ -4,6 +4,7 @@ import {
   isAbortError,
   isAndroidJavascriptBridgeNoise,
   isCefSharpBotNoise,
+  isConsoleSyntaxErrorNoise,
   isEip1193ProviderNoise,
   isExtensionStackOverflowNoise,
   isIndexedDbNoiseError,
@@ -875,6 +876,75 @@ describe('sentryBeforeSend', () => {
     };
 
     expect(sentryBeforeSend(event)).toBeNull();
+  });
+
+  it('returns null for frameless console SyntaxError noise (JAVASCRIPT-NEXTJS-2G)', () => {
+    const event = {
+      request: { url: 'https://www.irl.energy/' },
+      exception: {
+        values: [
+          {
+            type: 'SyntaxError',
+            value: 'missing ) after argument list',
+          },
+        ],
+      },
+    };
+
+    expect(isConsoleSyntaxErrorNoise(event)).toBe(true);
+    expect(sentryBeforeSend(event)).toBeNull();
+  });
+
+  it('returns null for anonymous-console SyntaxError noise (JAVASCRIPT-NEXTJS-2G)', () => {
+    const event = {
+      request: { url: 'https://www.irl.energy/map' },
+      exception: {
+        values: [
+          {
+            type: 'SyntaxError',
+            value: 'SyntaxError: missing ) after argument list',
+            stacktrace: {
+              frames: [
+                {
+                  filename: '<anonymous>',
+                  abs_path: '<anonymous>',
+                },
+              ],
+            },
+          },
+        ],
+      },
+    };
+
+    expect(isConsoleSyntaxErrorNoise(event)).toBe(true);
+    expect(sentryBeforeSend(event)).toBeNull();
+  });
+
+  it('still forwards app-bundle SyntaxError events', () => {
+    const event = {
+      request: { url: 'https://www.irl.energy/dashboard' },
+      exception: {
+        values: [
+          {
+            type: 'SyntaxError',
+            value: 'missing ) after argument list',
+            stacktrace: {
+              frames: [
+                {
+                  filename:
+                    'app:///_next/static/chunks/app/dashboard/page-abc123.js',
+                  abs_path:
+                    'app:///_next/static/chunks/app/dashboard/page-abc123.js',
+                },
+              ],
+            },
+          },
+        ],
+      },
+    };
+
+    expect(isConsoleSyntaxErrorNoise(event)).toBe(false);
+    expect(sentryBeforeSend(event)).toEqual(event);
   });
 
   it('returns null for frameless extension stack overflows (JAVASCRIPT-NEXTJS-1E)', () => {

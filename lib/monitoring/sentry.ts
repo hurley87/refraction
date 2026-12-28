@@ -125,6 +125,69 @@ export function isExtensionStackOverflowNoise(event: SentryEventLike): boolean {
   return false;
 }
 
+/** DevTools console input and extension-injected eval often surface as `<anonymous>` / VM frames. */
+function frameLooksLikeConsoleOrEval(
+  filename?: string,
+  absPath?: string
+): boolean {
+  const combined = `${filename ?? ''} ${absPath ?? ''}`.toLowerCase();
+  return (
+    combined.includes('<anonymous>') ||
+    combined.includes('debugger eval code') ||
+    combined.includes('devtools://') ||
+    /(?:^|\/)vm\d+/.test(combined)
+  );
+}
+
+/**
+ * Chromium and extensions can throw `SyntaxError: missing ) after argument list`
+ * from console eager evaluation or third-party scripts — not from the app bundle.
+ * Keep events when any frame is in `/_next/static` so real bundle bugs still surface.
+ */
+export function isConsoleSyntaxErrorNoise(event: SentryEventLike): boolean {
+  const values = event.exception?.values;
+  if (!values?.length) return false;
+
+  for (const ex of values) {
+    const type = (ex.type ?? '').toLowerCase();
+    const value = (ex.value ?? '').toLowerCase();
+    if (
+      type !== 'syntaxerror' ||
+      !value.includes('missing ) after argument list')
+    ) {
+      continue;
+    }
+
+    if (eventFromInjectedScript(event)) {
+      return true;
+    }
+
+    const frames = ex.stacktrace?.frames;
+    if (!frames?.length) {
+      return true;
+    }
+
+    const hasAppFrame = frames.some((frame) =>
+      frameLooksLikeAppBundle(frame.filename, frame.abs_path)
+    );
+    if (!hasAppFrame) {
+      return true;
+    }
+
+    const onlyNonAppEval = frames.every(
+      (frame) =>
+        frameLooksLikeInjectedScript(frame.filename, frame.abs_path) ||
+        frameLooksLikeConsoleOrEval(frame.filename, frame.abs_path) ||
+        !frameLooksLikeAppBundle(frame.filename, frame.abs_path)
+    );
+    if (onlyNonAppEval) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 function eventFromInjectedScript(event: SentryEventLike): boolean {
   const values = event.exception?.values;
   if (!values?.length) return false;
@@ -541,6 +604,10 @@ export function sentryBeforeSend<T extends SentryEventLike>(
   }
 
   if (isExtensionStackOverflowNoise(event)) {
+    return null;
+  }
+
+  if (isConsoleSyntaxErrorNoise(event)) {
     return null;
   }
 
