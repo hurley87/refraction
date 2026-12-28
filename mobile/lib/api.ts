@@ -4,6 +4,14 @@ import type {
   CityGuideUnlockLocationsDto,
   GuideDetailResponseDto,
 } from './guides';
+import type {
+  InPersonClaimResultDto,
+  InPersonClaimStatusDto,
+  PerkCodesResponseDto,
+  PerkDto,
+  TierDto,
+  UserPerkRedemptionDto,
+} from './rewards';
 
 export interface MobilePlayer {
   id?: number;
@@ -93,7 +101,8 @@ export async function syncMobileOnboarding(params: {
 
   if (!response.ok || !json.success || !json.data?.player) {
     throw new Error(
-      json.error || 'Unable to sync your IRL profile right now. Please try again.'
+      json.error ||
+        'Unable to sync your IRL profile right now. Please try again.'
     );
   }
 
@@ -125,9 +134,7 @@ export async function subscribeToNewsletter(
   }> & { alreadySubscribed?: boolean };
 
   if (!response.ok) {
-    throw new Error(
-      json.error || 'Failed to subscribe. Please try again.'
-    );
+    throw new Error(json.error || 'Failed to subscribe. Please try again.');
   }
 
   const isAlreadySubscribed = Boolean(
@@ -316,4 +323,155 @@ export async function unlockCityGuideLocations(params: {
     throw new Error(message);
   }
   return json.data;
+}
+
+export async function fetchActivePerks(): Promise<PerkDto[]> {
+  const url = `${getApiBaseUrl()}/api/perks?activeOnly=true`;
+  const response = await fetch(url);
+  const json = (await response.json().catch(() => ({}))) as ApiEnvelope<{
+    perks?: PerkDto[];
+  }>;
+  if (!response.ok || !json.success) {
+    const message = json.error || `HTTP ${response.status} loading rewards`;
+    console.warn(`[rewards] GET ${url} failed:`, message);
+    throw new Error(message);
+  }
+  return Array.isArray(json.data?.perks) ? json.data.perks : [];
+}
+
+export async function fetchPerkById(perkId: string): Promise<PerkDto> {
+  const url = `${getApiBaseUrl()}/api/perks/${encodeURIComponent(perkId)}`;
+  const response = await fetch(url);
+  const json = (await response.json().catch(() => ({}))) as ApiEnvelope<{
+    perk?: PerkDto;
+  }>;
+  if (!response.ok || !json.success || !json.data?.perk) {
+    const message = json.error || `HTTP ${response.status} loading reward`;
+    console.warn(`[rewards] GET ${url} failed:`, message);
+    throw new Error(message);
+  }
+  return json.data.perk;
+}
+
+export async function fetchPerkCodes(
+  perkId: string
+): Promise<PerkCodesResponseDto> {
+  const url = `${getApiBaseUrl()}/api/perks/${encodeURIComponent(
+    perkId
+  )}/codes`;
+  const response = await fetch(url);
+  const json = (await response.json().catch(() => ({}))) as ApiEnvelope<
+    PerkCodesResponseDto
+  >;
+  if (!response.ok || !json.success || !json.data) {
+    return { codes: [], hasIndividualCodes: false };
+  }
+  return {
+    codes: Array.isArray(json.data.codes) ? json.data.codes : [],
+    hasIndividualCodes: Boolean(json.data.hasIndividualCodes),
+  };
+}
+
+export async function fetchUserRedemptions(
+  walletAddress: string
+): Promise<UserPerkRedemptionDto[]> {
+  const url = `${getApiBaseUrl()}/api/user/redemptions?walletAddress=${encodeURIComponent(
+    walletAddress
+  )}`;
+  const response = await fetch(url);
+  const json = (await response.json().catch(() => ({}))) as ApiEnvelope<{
+    redemptions?: UserPerkRedemptionDto[];
+  }>;
+  if (!response.ok || !json.success) {
+    return [];
+  }
+  return Array.isArray(json.data?.redemptions) ? json.data.redemptions : [];
+}
+
+export async function redeemPerkCode(params: {
+  perkId: string;
+  walletAddress: string;
+}): Promise<UserPerkRedemptionDto> {
+  const url = `${getApiBaseUrl()}/api/perks/redeem`;
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+  const json = (await response.json().catch(() => ({}))) as ApiEnvelope<{
+    redemption?: UserPerkRedemptionDto;
+  }>;
+  if (!response.ok || !json.success || !json.data?.redemption) {
+    throw new Error(json.error || 'Failed to claim reward');
+  }
+  return json.data.redemption;
+}
+
+export async function fetchInPersonClaimStatus(params: {
+  perkId: string;
+  walletAddress: string;
+}): Promise<InPersonClaimStatusDto | null> {
+  const url = `${getApiBaseUrl()}/api/perks/in-person-claim?perkId=${encodeURIComponent(
+    params.perkId
+  )}&walletAddress=${encodeURIComponent(params.walletAddress)}`;
+  const response = await fetch(url);
+  const json = (await response.json().catch(() => ({}))) as ApiEnvelope<
+    InPersonClaimStatusDto
+  >;
+  if (!response.ok || !json.success || !json.data) {
+    return null;
+  }
+  return json.data;
+}
+
+export async function recordInPersonClaim(params: {
+  perkId: string;
+  walletAddress: string;
+}): Promise<InPersonClaimResultDto> {
+  const url = `${getApiBaseUrl()}/api/perks/in-person-claim`;
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+  const json = (await response.json().catch(() => ({}))) as ApiEnvelope<
+    InPersonClaimResultDto
+  >;
+  if (!response.ok || !json.success || !json.data) {
+    throw new Error(json.error || 'Failed to record claim');
+  }
+  return json.data;
+}
+
+export async function fetchTiers(): Promise<TierDto[]> {
+  const url = `${getApiBaseUrl()}/api/tiers`;
+  const response = await fetch(url);
+  const json = (await response.json().catch(() => ({}))) as ApiEnvelope<{
+    tiers?: TierDto[];
+  }>;
+  if (!response.ok || !json.success) {
+    const message = json.error || `HTTP ${response.status} loading tiers`;
+    console.warn(`[rewards] GET ${url} failed:`, message);
+    throw new Error(message);
+  }
+  return Array.isArray(json.data?.tiers) ? json.data.tiers : [];
+}
+
+export async function submitRewardGateSignup(params: {
+  accessToken: string;
+  rewardId: string;
+}): Promise<void> {
+  const url = `${getApiBaseUrl()}/api/rewards/gate-signup`;
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${params.accessToken}`,
+    },
+    body: JSON.stringify({ reward_id: params.rewardId }),
+  });
+  if (!response.ok) {
+    const json = (await response.json().catch(() => ({}))) as ApiEnvelope<unknown>;
+    throw new Error(json.error || 'Failed to complete reward signup');
+  }
 }

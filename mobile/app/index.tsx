@@ -15,6 +15,7 @@ import { useLogin } from '@privy-io/expo/ui';
 import { CityGuidesOnHomeSection } from '@/components/home/city-guides-on-home-section';
 import { EventsOnHomeSection } from '@/components/home/events-on-home-section';
 import { IrlCardHeroSection } from '@/components/home/irl-card-hero-section';
+import { RewardsOnHomeSection } from '@/components/home/rewards-on-home-section';
 import { MobileFooter } from '@/components/layout/mobile-footer';
 import { MobileHeader } from '@/components/layout/mobile-header';
 import { MobileNavigationMenu } from '@/components/layout/mobile-navigation-menu';
@@ -135,6 +136,17 @@ export default function HomeScreen() {
           />
         );
       case 'membership-rewards':
+        return (
+          <RewardsOnHomeSection
+            key={key}
+            onExploreRewards={() => router.push('/rewards' as Href)}
+            onOpenPerk={(perkId) =>
+              router.push(
+                `/rewards?perkId=${encodeURIComponent(perkId)}` as Href
+              )
+            }
+          />
+        );
       case 'venue-network':
         return null;
     }

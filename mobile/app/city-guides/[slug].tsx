@@ -28,7 +28,6 @@ import { useGuideDetail } from '@/hooks/use-guides';
 import { unlockCityGuideLocations } from '@/lib/api';
 import {
   buildGuideWebMapUrl,
-  buildRewardsWebUrl,
   resolveGuideAssetUrl,
   type CityGuideUnlockLocationsDto,
 } from '@/lib/guides';
@@ -262,7 +261,7 @@ export default function CityGuideDetailScreen() {
 
             {data.kind === 'city_guide' ? (
               <GuideRewardsBanner
-                onPress={() => void openInAppBrowser(buildRewardsWebUrl())}
+                onPress={() => router.push('/rewards' as Href)}
               />
             ) : null}
 
