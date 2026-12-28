@@ -1,6 +1,7 @@
 import type { EventHint } from '@sentry/nextjs';
 
 import { isFetchNetworkError } from '@/lib/api/network-error';
+import { isNextStaticChunkUrl } from '@/lib/monitoring/chunk-load-recovery';
 
 const DEFAULT_IGNORED_ERRORS = [
   'NEXT_REDIRECT',
@@ -456,6 +457,46 @@ export function isPrivyEmbeddedWalletHttpsNoise(message: string): boolean {
   return lower.includes('embedded wallet is only available over https');
 }
 
+/**
+ * Stale deploys or CDN truncation can return partial chunk bytes; the browser throws
+ * `SyntaxError: Invalid or unexpected token` on the chunk script URL (NEXTJS-2F).
+ * Client `registerChunkLoadRecovery` reloads once; remaining events are environmental.
+ */
+export function isNextChunkScriptSyntaxNoise(event: SentryEventLike): boolean {
+  const values = event.exception?.values;
+  if (!values?.length) return false;
+
+  for (const ex of values) {
+    if ((ex.type ?? '') !== 'SyntaxError') {
+      continue;
+    }
+
+    const value = (ex.value ?? '').toLowerCase();
+    const looksLikeParseFailure =
+      value.includes('invalid or unexpected token') ||
+      value.includes('unexpected end of input') ||
+      value.includes("unexpected token '<'");
+
+    if (!looksLikeParseFailure) {
+      continue;
+    }
+
+    const frames = ex.stacktrace?.frames;
+    if (frames?.length) {
+      for (const frame of frames) {
+        if (
+          isNextStaticChunkUrl(frame.filename) ||
+          isNextStaticChunkUrl(frame.abs_path)
+        ) {
+          return true;
+        }
+      }
+    }
+  }
+
+  return false;
+}
+
 function shouldDropAbortError(
   event: SentryEventLike,
   hint?: EventHint
@@ -541,6 +582,10 @@ export function sentryBeforeSend<T extends SentryEventLike>(
   }
 
   if (isExtensionStackOverflowNoise(event)) {
+    return null;
+  }
+
+  if (isNextChunkScriptSyntaxNoise(event)) {
     return null;
   }
 

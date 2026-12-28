@@ -6,6 +6,27 @@ const CHUNK_LOAD_PATTERNS = [
   /error loading dynamically imported module/i,
 ];
 
+function errorName(reason: unknown): string {
+  if (reason instanceof Error) {
+    return reason.name;
+  }
+  if (isPlainRecord(reason) && typeof reason.name === 'string') {
+    return reason.name;
+  }
+  return '';
+}
+
+/** Whether a script error originated from a Next.js webpack chunk URL. */
+export function isNextStaticChunkUrl(source?: string): boolean {
+  if (!source) return false;
+  const lower = source.toLowerCase();
+  return (
+    lower.includes('/_next/static/chunks/') &&
+    !lower.includes('chrome-extension://') &&
+    !lower.includes('moz-extension://')
+  );
+}
+
 export const CHUNK_RELOAD_SESSION_KEY = 'irl-chunk-reload-attempted';
 const RELOAD_COOLDOWN_MS = 10_000;
 
@@ -29,12 +50,24 @@ function messageFromReason(reason: unknown): string {
   return reason != null ? String(reason) : '';
 }
 
+function isChunkScriptSyntaxError(
+  reason: unknown,
+  scriptUrl?: string
+): boolean {
+  return errorName(reason) === 'SyntaxError' && isNextStaticChunkUrl(scriptUrl);
+}
+
 /**
  * Webpack/Next.js emit this when a lazy-loaded chunk 404s (common after deploys)
- * or when a transient network failure blocks `import()`.
+ * or when a transient network failure blocks `import()`. Truncated or HTML responses
+ * for chunk URLs can surface as `SyntaxError: Invalid or unexpected token` instead.
  */
-export function isChunkLoadError(reason: unknown): boolean {
+export function isChunkLoadError(reason: unknown, scriptUrl?: string): boolean {
   if (reason instanceof Error && reason.name === 'ChunkLoadError') {
+    return true;
+  }
+
+  if (isChunkScriptSyntaxError(reason, scriptUrl)) {
     return true;
   }
 
@@ -73,8 +106,12 @@ export function markChunkReloadAttempted(now = Date.now()): void {
   }
 }
 
-function handleChunkLoadFailure(reason: unknown, event?: Event): void {
-  if (!isChunkLoadError(reason) || !shouldAttemptChunkReload()) {
+function handleChunkLoadFailure(
+  reason: unknown,
+  event?: Event,
+  scriptUrl?: string
+): void {
+  if (!isChunkLoadError(reason, scriptUrl) || !shouldAttemptChunkReload()) {
     return;
   }
 
@@ -95,6 +132,6 @@ export function registerChunkLoadRecovery(): void {
   });
 
   window.addEventListener('error', (event) => {
-    handleChunkLoadFailure(event.error ?? event.message, event);
+    handleChunkLoadFailure(event.error ?? event.message, event, event.filename);
   });
 }
