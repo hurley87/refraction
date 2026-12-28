@@ -14,7 +14,48 @@ import {
 import { isPlaceholderPrivyConfig } from '@/lib/config';
 import { colors, typography } from '@/lib/theme';
 
-const HERO_CARD_IMAGE = require('@/assets/images/irl-card-hero.png');
+const HERO_CARD_IMAGE = require('@/assets/images/irl-card-hero.jpg');
+
+/**
+ * Reusable editorial card matching Figma node `89:2` (`Card introduction editorial hero`,
+ * first panel right below `Overview & setup` in `IRL Card · iOS design`).
+ */
+export function IrlCardEditorialHero() {
+  return (
+    <View style={styles.cardFrame}>
+      <Image
+        accessibilityIgnoresInvertColors
+        resizeMode="cover"
+        source={HERO_CARD_IMAGE}
+        style={styles.cardImage}
+      />
+
+      {/* Subtle full-card contrast layer + bottom headline scrim */}
+      <View style={styles.fullOverlay} />
+      <View style={styles.bottomScrim} />
+
+      {/* Foreground card chrome */}
+      <View style={styles.cardContent}>
+        <View style={styles.cardTopRow}>
+          <View style={styles.membershipBadge}>
+            <Text style={styles.membershipBadgeText}>IRL MEMBERSHIP</Text>
+          </View>
+          <IrlLogoWhite width={70} height={56} />
+        </View>
+
+        <View style={styles.cardHeadlineBlock}>
+          <Text style={styles.cardHeadlineLight}>The Card for</Text>
+          <View style={styles.cardHeadlineHighlight}>
+            <Text style={styles.cardHeadlineDark}>Going Out</Text>
+          </View>
+        </View>
+      </View>
+
+      {/* Signature 4px #FFF450 bottom edge */}
+      <View style={styles.cardBottomStripe} />
+    </View>
+  );
+}
 
 export interface IrlCardHeroSectionProps {
   isAuthenticated: boolean;
@@ -51,38 +92,9 @@ export function IrlCardHeroSection({
         accessibilityRole="button"
         disabled={isLoggingIn}
         onPress={onPrimaryAction}
-        style={({ pressed }) => [styles.cardFrame, pressed && styles.pressed]}
+        style={({ pressed }) => [pressed && styles.pressed]}
       >
-        <Image
-          accessibilityIgnoresInvertColors
-          resizeMode="cover"
-          source={HERO_CARD_IMAGE}
-          style={StyleSheet.absoluteFillObject}
-        />
-
-        {/* Subtle full-card contrast layer + bottom headline scrim */}
-        <View style={styles.fullOverlay} />
-        <View style={styles.bottomScrim} />
-
-        {/* Foreground card chrome */}
-        <View style={styles.cardContent}>
-          <View style={styles.cardTopRow}>
-            <View style={styles.membershipBadge}>
-              <Text style={styles.membershipBadgeText}>IRL MEMBERSHIP</Text>
-            </View>
-            <IrlLogoWhite width={64} height={51} />
-          </View>
-
-          <View style={styles.cardHeadlineBlock}>
-            <Text style={styles.cardHeadlineLight}>The Card for</Text>
-            <View style={styles.cardHeadlineHighlight}>
-              <Text style={styles.cardHeadlineDark}>Going Out</Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Signature 4px #FFF450 bottom edge */}
-        <View style={styles.cardBottomStripe} />
+        <IrlCardEditorialHero />
       </Pressable>
 
       {/* Core IRL Card value proposition */}
@@ -147,11 +159,19 @@ const styles = StyleSheet.create({
     lineHeight: 24,
   },
   cardFrame: {
+    width: '100%',
     height: 250,
     borderRadius: 12,
     overflow: 'hidden',
     backgroundColor: colors.cardDark,
     position: 'relative',
+  },
+  cardImage: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: '100%',
+    height: '100%',
   },
   fullOverlay: {
     ...StyleSheet.absoluteFillObject,
@@ -179,9 +199,9 @@ const styles = StyleSheet.create({
   },
   membershipBadge: {
     backgroundColor: colors.accent,
-    borderRadius: 4,
     paddingHorizontal: 8,
-    paddingVertical: 4,
+    height: 23,
+    justifyContent: 'center',
     marginTop: 4,
   },
   membershipBadgeText: {

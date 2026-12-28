@@ -15,6 +15,7 @@ import {
   useGetCardsForUser,
   useSignUpForCard,
 } from '@privy-io/expo/cards';
+import { IrlCardEditorialHero } from '@/components/home/irl-card-hero-section';
 import { UsernameStep } from '@/components/username-step';
 import { usePlayerSync } from '@/hooks/use-player-sync';
 import {
@@ -293,6 +294,7 @@ export default function IrlCardScreen() {
   return (
     <View style={styles.applyContainer}>
       <View style={styles.applyCard}>
+        <IrlCardEditorialHero />
         <Text style={styles.eyebrow}>STEP 2 OF 2</Text>
         <Text style={styles.title}>Apply for your IRL Card</Text>
         <Text style={styles.subtitle}>
