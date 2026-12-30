@@ -12,6 +12,7 @@ import {
   isStorageSecurityError,
   isWalletConnectSessionNoise,
   isWalletExtensionOnboardingNoise,
+  isNextChunkScriptSyntaxNoise,
   isWebkitMessageHandlersNoise,
   sentryBeforeSend,
 } from '@/lib/monitoring/sentry';
@@ -258,6 +259,55 @@ describe('isIndexedDbNoiseError', () => {
       'UnknownError'
     );
     expect(isIndexedDbNoiseError(error)).toBe(true);
+  });
+});
+
+describe('isNextChunkScriptSyntaxNoise', () => {
+  it('detects SyntaxError on static chunk frames (JAVASCRIPT-NEXTJS-2F)', () => {
+    const event = {
+      exception: {
+        values: [
+          {
+            type: 'SyntaxError',
+            value: 'Invalid or unexpected token',
+            stacktrace: {
+              frames: [
+                {
+                  filename:
+                    'https://www.irl.energy/_next/static/chunks/4069-abc.js',
+                },
+              ],
+            },
+          },
+        ],
+      },
+    };
+
+    expect(isNextChunkScriptSyntaxNoise(event)).toBe(true);
+    expect(sentryBeforeSend(event)).toBeNull();
+  });
+
+  it('forwards SyntaxError on app bundle frames without chunk URL', () => {
+    const event = {
+      exception: {
+        values: [
+          {
+            type: 'SyntaxError',
+            value: 'Invalid or unexpected token',
+            stacktrace: {
+              frames: [
+                {
+                  filename: 'app:///chunks/app-page.js',
+                },
+              ],
+            },
+          },
+        ],
+      },
+    };
+
+    expect(isNextChunkScriptSyntaxNoise(event)).toBe(false);
+    expect(sentryBeforeSend(event)).toEqual(event);
   });
 });
 

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CHUNK_RELOAD_SESSION_KEY,
   isChunkLoadError,
+  isNextStaticChunkUrl,
   markChunkReloadAttempted,
   registerChunkLoadRecovery,
   shouldAttemptChunkReload,
@@ -38,6 +39,23 @@ describe('isChunkLoadError', () => {
   it('ignores unrelated errors', () => {
     expect(isChunkLoadError(new Error('TypeError: fetch failed'))).toBe(false);
     expect(isChunkLoadError(new Error('Unauthorized'))).toBe(false);
+  });
+
+  it('detects SyntaxError on Next static chunk URLs (JAVASCRIPT-NEXTJS-2F)', () => {
+    const error = new SyntaxError('Invalid or unexpected token');
+    const chunkUrl =
+      'https://www.irl.energy/_next/static/chunks/app/dashboard/page-abc123.js';
+
+    expect(isNextStaticChunkUrl(chunkUrl)).toBe(true);
+    expect(isChunkLoadError(error, chunkUrl)).toBe(true);
+  });
+
+  it('ignores SyntaxError without a chunk script URL', () => {
+    const error = new SyntaxError('Invalid or unexpected token');
+    expect(isChunkLoadError(error, 'https://www.irl.energy/events')).toBe(
+      false
+    );
+    expect(isChunkLoadError(error)).toBe(false);
   });
 });
 
@@ -89,6 +107,24 @@ describe('registerChunkLoadRecovery', () => {
 
     expect(reload).toHaveBeenCalledTimes(1);
     expect(sessionStorage.getItem(CHUNK_RELOAD_SESSION_KEY)).not.toBeNull();
+  });
+
+  it('reloads once on chunk SyntaxError script errors', () => {
+    registerChunkLoadRecovery();
+
+    const error = new SyntaxError('Invalid or unexpected token');
+    const event = new ErrorEvent('error', {
+      error,
+      message: error.message,
+      filename: 'https://www.irl.energy/_next/static/chunks/webpack-abc123.js',
+    });
+    Object.defineProperty(event, 'preventDefault', {
+      value: vi.fn(),
+    });
+
+    window.dispatchEvent(event);
+
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it('does not reload twice within the cooldown window', () => {
